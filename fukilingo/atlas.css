@@ -1,0 +1,31 @@
+.atlasHead,.atlasTools,.pager,.wordGrid,.wordGrid article{display:grid;gap:16px}
+.atlasHead{grid-template-columns:1fr auto;align-items:center;padding:28px 32px;border-radius:17px;background:#153d34;color:#fffbef}
+.atlasHead small{font-size:15px;color:#f8da9f;font-weight:700}
+.atlasHead h2{margin:10px 0;font-size:clamp(26px,3vw,38px)}
+.atlasHead p{color:#e1eee4;margin:0}
+.atlasHead .primary{background:#ffdfa5;color:#153d34}
+.atlasTools{grid-template-columns:minmax(210px,1.5fr) minmax(170px,1fr) minmax(180px,1fr);margin-top:20px}
+.atlasTools input,.atlasTools select{margin:0;min-width:0}
+.pager{display:flex;align-items:center;justify-content:flex-end;margin:16px 0;color:var(--muted)}
+.wordGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.wordGrid article{grid-template-rows:auto auto 1fr auto;background:#fffefa;border:1px solid var(--line);border-radius:15px;padding:17px;gap:5px;min-width:0;overflow-wrap:anywhere}
+.wordGrid h3{font-size:21px;margin:6px 0}
+.wordGrid p{margin:0 0 9px;line-height:1.5}
+.wordGrid small{font-size:13px;color:#506b60}
+.wordGrid .pic{font-size:30px;display:flex;color:#3e6f60}
+.wordGrid .between{gap:6px}.wordGrid .inbox{font-size:13px;font-weight:700;color:#235144}
+.wordGrid .icon{background:#ecf2e9;color:#144939;border-radius:50%}
+#analysisNumber{width:94px;margin:0}
+.cloudGo{display:block;margin:14px auto 6px;border:1px solid #89aa98;color:#124f41;border-radius:9px;text-align:center;text-decoration:none;padding:12px;font-weight:bold}
+.signin .syncInfo{font-size:14px;line-height:1.55;margin:10px auto}
+.signin .foot{margin-top:10px}
+#syncHelp{font-weight:600;overflow-wrap:anywhere}
+#syncHelp:empty{display:none}
+#rail nav button{min-height:38px;padding-block:8px}
+#rail nav small{margin-top:12px}
+#rail .brandline{margin-bottom:18px}
+.loginart:after{inset:37% 0 0}
+@media(max-width:1290px){.wordGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:960px){.wordGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.atlasHead{grid-template-columns:1fr;justify-items:start}.atlasTools{grid-template-columns:1fr 1fr}.atlasTools input{grid-column:1 / -1}}
+@media(max-width:760px){.loginart:after{inset:0}.wordGrid article{padding:13px}.wordGrid h3{font-size:18px}.atlasTools{gap:7px}.atlasTools select{font-size:14px}.wordGrid{gap:9px}.atlasHead{padding:20px}#sync:not(.error){display:block;font-size:11px;position:absolute;right:16px;bottom:-3px}.wordGrid .between{flex-wrap:wrap}}
+@media(max-width:360px){.wordGrid,.atlasTools{grid-template-columns:1fr}}

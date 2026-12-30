@@ -166,7 +166,7 @@ const lang=()=>db.lang||'en', current=()=>labels[lang()];
 const init=()=>{
  if(!Object.hasOwn(labels,db.lang))db.lang='en';
  db.study??={};for(let code of ['es','ja'])db.study[code]??={level:0,rom:true,records:{},custom:[]};
- db.records??={};
+ db.records??={};atlas.arrange();
 };
 const store=()=>db.study[lang()];
 const info=(id,l=lang())=>db.study[l].records[id];
@@ -190,7 +190,7 @@ function choose(){
 }
 let unit=0,queue=[],pos=0,open=false,test=false,correct=0,answers=null;
 const say=(r,l=lang())=>speak(r.q,-1,false,{ja:'ja-JP',es:'es-ES',en:'en-US'}[l]);
-const reading=r=>lang()==='ja'&&store().rom?'<span class="roman">'+esc(r.rom)+'</span>':'';
+const reading=r=>lang()==='ja'&&store().rom&&r.rom?'<span class="roman">'+esc(r.rom)+'</span>':'';
 const romBtn=()=>lang()==='ja'?btn('rom',store().rom?'Okunuşu gizle':'Okunuşu aç','text'):'';
 const summary=r=>info(r.id)?info(r.id).due<=day()?'Tekrar':dateFmt(info(r.id).due):'Yeni';
 const group=u=>bank(lang()).filter(r=>r.unit===u);
@@ -200,13 +200,13 @@ function hub(){
  const start=level*6,n=Array.from({length:6},(_,i)=>i+start).find(i=>meter(i)<12)??start;
  view.innerHTML=`<div class="courseHero ${lang()}"><small>${current()} · A${level+1}</small><h2>${lang()==='ja'?'こんにちは':'¡Hola!'} ${esc(db.name)}</h2><p>${due?due+' kartın tekrar zamanı geldi.':units[n][0]+' · 8 kelime ve 4 cümle'}</p>${due?btn('reviewNow','Tekrar et','primary'):btn('unit','Derse başla','primary',n)}</div>
  <div class="between wrap"><h2>Dersler</h2><div class="row">${[0,1].map(i=>btn('level','A'+(i+1),level===i?'primary':'soft',i)).join('')}</div></div>
- <div class="courseGrid">${units.slice(start,start+6).map(([name],i)=>{const u=start+i;return btn('unit',`<small>Ders ${i+1} · ${meter(u)}/12</small><h3>${name}</h3><span>${group(u)[8].q}</span><progress max="12" value="${meter(u)}"></progress>`,'lessonTile',u)}).join('')}</div>`
+ <div class="courseGrid">${units.slice(start,start+6).map(([name],i)=>{const u=start+i;return btn('unit',`<small>Ders ${i+1} · ${meter(u)}/12</small><h3>${name}</h3><span>${group(u)[8].q}</span><progress max="12" value="${meter(u)}"></progress>`,'lessonTile',u)}).join('')}</div>`+atlas.extra()
 }
 function lesson(){
- const items=group(unit);
+ const items=group(unit);const conversation=atlas.dialogues()[unit];
  view.innerHTML=`<div class="narrow"><div class="between wrap">${link('home','Tüm dersler','text')}${romBtn()}</div>
  <section class="panel"><small>A${unit<6?1:2} · Ders ${unit%6+1}</small><h2>${units[unit][0]}</h2><p>${units[unit][lang()==='es'?1:2]}</p><div class="row wrap">${btn('deck','Kart çalış','primary',unit)}${btn('lquiz','Kendini sına','soft',unit)}</div></section>
- <h3>Günün diyaloğu</h3><p>Çeviriyi görmek için cümleye dokun.</p>${items.slice(8).map((r,i)=>`<div class="talkrow t${i%2}"><b>${i%2?'B':'A'}</b>${btn('showText',esc(r.q)+reading(r)+'<span hidden>'+esc(r.tr)+'</span>','turn',r.id)}${icon('sayRow','sound',r.id,'Dinle')}</div>`).join('')}
+ <h3>Günün diyaloğu</h3><p>Çeviriyi görmek için cümleye dokun.</p>${conversation.lines.map(([q,tr],i)=>({...items[8+i],q,tr,id:i})).map((r,i)=>`<div class="talkrow t${i%2}"><b>${i%2?'B':'A'}</b>${btn('showText',esc(r.q)+reading(r)+'<span hidden>'+esc(r.tr)+'</span>','turn',r.id)}${icon('sayTalk','sound',r.id,'Dinle')}</div>`).join('')}
  <h3 class="spaceH">Kelimeler</h3>${list(items.slice(0,8))}</div>`
 }
 function list(arr){return arr.map(r=>`<div class="lex">${icon('sayRow','sound',r.id,'Dinle')}<div><b>${esc(r.q)}</b>${reading(r)}</div><span>${esc(r.tr)}</span><small>${summary(r)}</small></div>`).join('')||empty('Bu listede kart yok.')}
@@ -237,10 +237,11 @@ document.addEventListener('click',e=>{
  const {a,id}=b.dataset,i=Number(id);
  switch(a){
  case 'languages':choose();break;
- case 'switchLang':if(club.busy())return toast('Önce maçı bitir.');db.lang=id;search='';filter='all';save();go('home');break;
+ case 'switchLang':if(club.busy())return toast('Önce maçı bitir.');db.lang=id;atlas.arrange();search='';filter='all';save();go('home');break;
  case 'level':store().level=i;save();hub();break;
  case 'unit':unit=i;go('unit');break;
  case 'rom':store().rom=!store().rom;save();if(page==='coursework'&&test){const r=queue[pos];$('.courseCard h2').nextElementSibling?.classList.contains('roman')&&$('.courseCard .roman').remove();$('.courseCard h2').insertAdjacentHTML('afterend',reading(r));b.textContent=store().rom?'Okunuşu gizle':'Okunuşu aç'}else render();break;
+ case 'sayTalk':say({q:atlas.dialogues()[unit].lines[i][0]});break;
  case 'sayRow':say(all().find(r=>r.id===i));break;
  case 'showText':{let t=b.lastElementChild;t.hidden=!t.hidden;break}
  case 'deck':case 'lquiz':beginDeck(i<0?filtered():group(i),a==='lquiz');break;
@@ -262,7 +263,7 @@ document.addEventListener('change',e=>{if(e.target.id==='lexGroup'){filter=e.tar
 document.addEventListener('submit',e=>{
  if(e.target.id!=='lexAdd')return;e.preventDefault();const f=new FormData(e.target),q=f.get('q').trim(),tr=f.get('tr').trim(),rom=f.get('rom')?.trim()||'';
  if(!q||!tr||all().some(x=>x.q.toLowerCase()===q.toLowerCase()))return toast('İki farklı alanı doldur ve aynı kartı tekrar ekleme.');
- store().custom.unshift({id:1000+store().custom.length,q,tr,rom,unit:-1});save();dlg.close();filter='mine';search='';boxView()
+ store().custom.unshift({id:1000+store().custom.length,q,tr,rom,unit:-1});save();dlg.close();filter='mine';search='';if(page==='box')boxView();else{chromeUI();toast('Kart eklendi.')}
 });
 return {bank,labels,lang,current,init,picker,hub,lesson,deck,boxView,say,train,progress,dueList,all,info}
 })();

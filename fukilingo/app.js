@@ -63,7 +63,7 @@ function daily(){
  return old.slice(0,Math.max(db.cards.filter(due).length,db.goal-stats().ids.length))
 }
 const focus=(n=3)=>priority().slice(0,n);
-const menu=[['home','Ana sayfa','home'],['box','Kelime kutum','box'],['stats','İlerlemem','chart'],['story','Hikâyeler','book'],['read','Okuma','page'],['analysis','Cümle analizi','split'],['dialog','Diyaloglar','chat'],['translate','Çeviri pratiği','globe'],['role','Rol yapma','mic'],['music','Şarkılar','note'],['game','Oyunlar','game'],['friends','Arkadaşlar','friends'],['unit','Dersler','book'],['coursework','Kart çalışması','cards'],['settings','Ayarlar','settings']];
+const menu=[['home','Ana sayfa','home'],['box','Kelime kutum','box'],['atlas','Kelime havuzu','cards'],['atlasDeck','Kart çalışması','cards'],['stats','İlerlemem','chart'],['story','Hikâyeler','book'],['read','Okuma','page'],['analysis','Cümle analizi','split'],['dialog','Diyaloglar','chat'],['translate','Çeviri pratiği','globe'],['role','Rol yapma','mic'],['music','Şarkılar','note'],['game','Oyunlar','game'],['friends','Arkadaşlar','friends'],['unit','Dersler','book'],['coursework','Kart çalışması','cards'],['settings','Ayarlar','settings']];
 let page='home',type=-1,filter='all',query='',session,lines=[],reader,plotIndex=0,chosen=[],exercise,role,game,mode='sentence',reverse=false,analysisIndex=0,showTr=false;
 const sub=(title,desc,side='')=>`<div class="between sub"><div><h2>${title}</h2><p>${desc}</p></div>${side}</div>`;
 const empty=t=>`<div class="panel center">${t}</div>`, tags=a=>a.map(c=>btn('detail',esc(c.en),'chip',c.id)).join('');
@@ -74,7 +74,7 @@ function chromeUI(){
  const group=(title,...ids)=>(title?'<small>'+title+'</small>':'')+ids.map(nav).join('');
  const initials=esc(db.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toLocaleUpperCase('tr'));
  const xp=Object.values(db.days).reduce((s,a)=>s+a.xp,0);
- $('#rail').innerHTML=`<div class="between brandline">${brand()}${icon('menu','x','','Menüyü kapat')}</div><nav aria-label="Bölümler">${group('','home','box','stats','friends','game')}${en?'':'<small>Çalışma dili</small>'+courses.picker()}${en?group('Kütüphane','story','read','dialog','music')+group('Pratik','analysis','translate','role'):''}</nav><div class="railend">${nav('settings')}<div class="userline">${btn('go','<span class="avatar">'+initials+'</span><span class="username">'+esc(db.name)+'<small>'+xp+' XP</small></span>','person','settings','Profil ve ayarlar')}${icon('logout','exit','','Çıkış yap')}</div></div>`;
+ $('#rail').innerHTML=`<div class="between brandline">${brand()}${icon('menu','x','','Menüyü kapat')}</div><nav aria-label="Bölümler">${group('','home','box','atlas','stats','friends','game')}${group('Kütüphane','story','read','dialog',...(en?['music']:[]))}${group('Pratik','analysis','translate','role')}</nav><div class="railend">${nav('settings')}<div class="userline">${btn('go','<span class="avatar">'+initials+'</span><span class="username">'+esc(db.name)+'<small>'+xp+' XP</small></span>','person','settings','Profil ve ayarlar')}${icon('logout','exit','','Çıkış yap')}</div></div>`;
  $('header').innerHTML=`<div class="top"><div class="row"><button id="mobileNotice" class="hamb" data-a="menu" aria-label="Menü">${ic('menu')}</button><span class="crumb">${page==='home'?'Ana sayfa':page==='cards'?'Kart çalışması':meta[1]}</span>${brand()}</div><div class="row actions">${courses.picker()}<span id="sync" role="status"></span>${btn('go',ic('fire',19)+streak()+' gün','flame counter','stats','Çalışma serim')}${btn('remind',ic('bell',21),'bell '+((en?daily().length:courses.dueList().length)?'dot':''),'','Hatırlatmalar')}${btn('go',initials,'avatar','settings','Hesabım')}</div></div>`;
  $('#pageTitle').innerHTML=page==='home'?'':`<div class="between"><h1>${page==='cards'?'Kart çalışması':meta[1]}</h1></div>`;
  account.status();club.badge()
@@ -116,7 +116,8 @@ function mark(r){let s=session,c=card(s.q.shift());if(r>=0){s.count++;rate(c,r);
 
 let speechToken=0;
 function stop(){speechToken++;window.speechSynthesis?.cancel();document.querySelectorAll('.speaking').forEach(e=>e.classList.remove('speaking'))}
-function speak(text,i=-1,all=false,locale='en-US'){
+const locale6=()=>({en:'en-US',ja:'ja-JP',es:'es-ES'}[courses.lang()]);
+function speak(text,i=-1,all=false,locale=locale6()){
  stop();if(!window.speechSynthesis)return toast('Tarayıcın sesli okumayı desteklemiyor.');
  const token=speechToken, u=new SpeechSynthesisUtterance(text);u.lang=locale;u.rate=db.speed;
  const el=$('#line'+i);el?.classList.add('speaking');if(all)el?.scrollIntoView({block:'nearest'});
@@ -124,8 +125,12 @@ function speak(text,i=-1,all=false,locale='en-US'){
  u.onerror=()=>{if(speechToken===token){el?.classList.remove('speaking');toast('Ses açılamadı. Cihazdaki dil sesini kontrol et.')}};
  speechSynthesis.speak(u)
 }
-const findWord=w=>db.cards.find(c=>c.en.toLowerCase()===w.toLowerCase()),lookup=w=>{const k=w.toLowerCase().replaceAll('’',"'");return findWord(w)?.tr||(Object.hasOwn(vocab,k)?vocab[k]:'')};
+const findWord=w=>courses.lang()!=='en'?courses.all().find(x=>x.q.toLowerCase()===w.toLowerCase()):db.cards.find(c=>c.en.toLowerCase()===w.toLowerCase()),lookup=w=>{const k=w.toLowerCase().replaceAll('’',"'");return findWord(w)?.tr||atlas.words().get(k)||(courses.lang()!=='en'?'':(Object.hasOwn(vocab,k)?vocab[k]:''))};
 function tokens(en,i){
+ if(courses.lang()!=='en'){
+ const chunks=courses.lang()==='ja'&&Intl.Segmenter?[...new Intl.Segmenter('ja',{granularity:'word'}).segment(en)].map(x=>x.segment):en.split(/([^\p{L}]+)/u);
+ return chunks.map(x=>!/[\p{L}]/u.test(x)?esc(x):`<button class="word" data-a="word" data-id="${i}" data-word="${esc(x)}">${esc(x)}</button>`).join('')
+ }
  return en.split(/([a-zA-Zé]+(?:['’\-][a-zA-Z]+)*)/g).map((s,j)=>!s?'':j%2?`<button class="word ${findWord(s)?'known':''}" data-a="word" data-id="${i}" data-word="${esc(s)}">${esc(s)}</button>`:esc(s)).join('')
 }
 function line([en,tr],i,person=''){
@@ -141,7 +146,7 @@ function picker(){
 }
 function storyCards(){let items=chosen.map(card).filter(Boolean);return [...new Set([...items,...priority()])].slice(0,3)}
 let topic='',bookSearch='',openVolume;
-const collection=()=>({read:readings,dialog:dialogs,music:songs,role:dialogs}[page]);
+const collection=()=>({read:courses.lang()==='en'?readings:books6[courses.lang()].read,story:books6[courses.lang()]?.story,dialog:atlas.dialogues(),music:songs,role:atlas.dialogues()}[page]);
 const countWords=o=>o.lines.map(x=>x[0]).join(' ').split(/\s+/).length;
 const inText=(o,c)=>(' '+norm(o.lines.map(l=>l[0]).join(' '))+' ').includes(' '+norm(c.en)+' ');
 const toStudy=()=>[...new Set([...chosen.map(card).filter(Boolean),...priority()])];
@@ -180,7 +185,7 @@ function buildStory(){
 function quiz(o){
  return o?.q?'<div class="finish"><small>OKUDUĞUNU ANLAMA</small><h3>'+esc(o.q)+'</h3>'+shuffle(o.opts).map(o2=>btn('answer',esc(o2),'option',o.opts.indexOf(o2))).join('')+'</div>':''
 }
-const fileKey=o=>'vol-'+o.name;
+const fileKey=o=>(courses.lang()==='en'?'':courses.lang())+'vol-'+o.name;
 function libBody(o,k,base){
  let song=k==='music', storyMode=k==='story',pages=base?.blocks, label=song?[o.credit,o.scope].join(' · '):o.tag+' · '+countWords(o)+' kelime';
  let limits=pages?pages.map(b=>b.length):Array.from({length:Math.ceil(o.lines.length/(song?4:3))},()=>song?4:3);
@@ -209,35 +214,45 @@ function shelves(){
  setSection(reader?collection().indexOf(reader):undefined);
  let list=collection(),isRole=page==='role';
  if(reader){
- view.innerHTML='<div class="narrow wide"><div class="between">'+btn('back','Listeye dön','text')+btn('open','Sıradaki','soft',(list.indexOf(reader)+1)%list.length)+'</div>'+(reader.a?annotated(reader,[reader.a,reader.b].join(' · '),btn('act','Bu diyaloğu oyna','primary',dialogs.indexOf(reader))):libBody(reader,page))+'</div>';return
+ view.innerHTML='<div class="narrow wide"><div class="between">'+btn('back','Listeye dön','text')+btn('open','Sıradaki','soft',(list.indexOf(reader)+1)%list.length)+'</div>'+(reader.a?annotated(reader,[reader.a,reader.b].join(' · '),btn('act','Bu diyaloğu oyna','primary',atlas.dialogues().indexOf(reader))):libBody(reader,'read'))+'</div>';return
  }
- let music=page==='music',book=music||page==='read';
- const desc={read:readings.length+' yazı · Seviyeni seç, metni oku ve sondaki soruyu çöz.',dialog:'İki tarafı da dinle, sonra konuşmaya katıl.',music:songs.length+' klasik şarkı · İngilizce sözler ve satır satır Türkçe çeviri.',role:'Bir sahne seç, rolünü al ve İngilizce cevap yaz.'}[page];
- const options=music?[...new Set(list.map(o=>o.genre))]:['A2','B1','B2'];
- view.innerHTML=sub('',desc)+(isRole?btn('personalRole',ic('star')+'Kutumla konuşma pratiği','primary'):'')+(book?`<div class="row wrap librarysearch"><input type="search" id="libSearch" aria-label="Ara" placeholder="${music?'Şarkı veya söz yazarı ara':'Başlık veya konu ara'}" value="${esc(bookSearch)}"><select id="topic" aria-label="Filtre"><option value="">${music?'Tüm türler':'Tüm seviyeler'}</option>${options.map(t=>'<option '+(topic===t?'selected':'')+'>'+esc(t)+'</option>').join('')}</select></div>`:'')+'<div id="volumes" class="shelves '+(music?'playlist':'')+'"></div>';listBooks()
+ let music=page==='music',book=music||page==='read'||page==='story';
+ const desc={story:'Kısa hikâyeyi dinle, çeviriyi aç ve soruyu yanıtla.',read:list.length+' yazı · Seviyeni seç, metni oku ve sondaki soruyu çöz.',dialog:list.length+' sahne · 12 replik · İki tarafı da dinle, sonra konuşmaya katıl.',music:songs.length+' klasik şarkı · İngilizce sözler ve satır satır Türkçe çeviri.',role:'Bir sahne seç, rolünü al ve hedef dilde cevap yaz.'}[page];
+ const options=music?[...new Set(list.map(o=>o.genre))]:courses.lang()==='en'?['A2','B1','B2']:['A1','A2'];
+ view.innerHTML=sub('',desc)+(isRole&&courses.lang()==='en'?btn('personalRole',ic('star')+'Kutumla konuşma pratiği','primary'):'')+(list.length?`<div class="row wrap librarysearch"><input type="search" id="libSearch" aria-label="Ara" placeholder="${music?'Şarkı veya söz yazarı ara':'Başlık veya konu ara'}" value="${esc(bookSearch)}"><select ${book?'':'hidden'} id="topic" aria-label="Filtre"><option value="">${music?'Tüm türler':'Tüm seviyeler'}</option>${options.map(t=>'<option '+(topic===t?'selected':'')+'>'+esc(t)+'</option>').join('')}</select></div>`:'')+'<div id="volumes" class="shelves '+(music?'playlist':'')+'"></div>';listBooks()
 }
 function listBooks(){
  const list=collection(),music=page==='music',isRole=page==='role';
- const targets=priority().filter(seen).slice(0,20),score=o=>targets.filter(c=>inText(o,c)).length;
+ const targets=courses.lang()==='en'?priority().filter(seen).slice(0,20):courses.all().filter(c=>courses.info(c.id)).slice(0,20).map(c=>({en:c.q})),score=o=>targets.filter(c=>inText(o,c)).length;
  let filtered=list.filter(o=>(!topic||(music?o.genre===topic:o.tag.endsWith(topic)))&&norm([o.name,o.genre,o.tag,o.credit,o.a,o.b].join(' ')).includes(norm(bookSearch)));
  const sorted=filtered.map(o=>[o,score(o)]).sort((a,b)=>b[1]-a[1]);
- $('#volumes').innerHTML=sorted.map(([o,n])=>btn(isRole?'act':'open',`<div class="badge">${ic(page==='read'?'book':music?'note':isRole?'mic':'chat',21)}</div><div><h3>${esc(o.name)}</h3><span>${esc(music?o.credit:o.tag?o.tag+' · '+countWords(o)+' kelime':[o.a,o.b].join(' · '))}</span>${n?'<small class="green">'+n+' tanıdık kart</small>':''}</div>`,'shelf',list.indexOf(o))).join('')||empty('Bu aramada sonuç bulunamadı.')
+ $('#volumes').innerHTML=sorted.map(([o,n])=>btn(isRole?'act':'open',`<div class="badge">${ic(page==='read'?'book':music?'note':isRole?'mic':'chat',21)}</div><div><h3>${esc(o.name)}</h3><span>${esc(music?o.credit:o.tag?o.tag+' · '+countWords(o)+' kelime':[o.a,o.b,o.lines.length+' replik'].join(' · '))}</span>${n?'<small class="green">'+n+' tanıdık kart</small>':''}</div>`,'shelf',list.indexOf(o))).join('')||empty('Bu aramada sonuç bulunamadı.')
 }
 
 function analyze(){
- let arr=analyses[analysisIndex],order=[...arr].sort((a,b)=>a[3]-b[3]),en=arr.map(r=>r[0]).join(' '),tr=order.map(r=>r[1]).join(' ')+'.';
- lines=[[en,tr]];view.innerHTML=`<div class="narrow wide"><div class="between"><span>Örnek ${analysisIndex+1} / ${analyses.length}</span>${btn('nextAnalysis','Sıradaki cümle','soft')}</div><div class="panel"><h3>Önce anlam gruplarını bul</h3><p>Her renkli parçayı aç. Ana fiili ve ona bağlanan yan cümleleri incele.</p><div class="chunks">${arr.map(([s],i)=>btn('chunk',s,'tone'+i,i)).join('')}</div><div id="explain">Bir parça seç.</div><div class="row wrap">${icon('listen','sound',0,'Dinle')}${btn('addline','Kutuma ekle','soft',0)}</div></div><div class="panel"><h3>Türkçe sırayı kur</h3><p>Parçaları doğal bir Türkçe cümle oluşturacak sırada seç.</p><div id="order" class="row wrap">${shuffle(arr).map(r=>btn('order',r[1],'tone'+arr.indexOf(r),r[3])).join('')}</div><blockquote id="built"></blockquote><div class="row wrap">${btn('resetA','Baştan kur','soft')}${btn('revealA','Çözümü göster','text')}</div></div></div>`
+ let arr=analyses[analysisIndex],order=[...arr].sort((a,b)=>a[3]-b[3]),en=arr.map(r=>r[0]).join(courses.lang()==='ja'?'':' '),tr=order.map(r=>r[1]).join(' ')+'.';
+ lines=[[en,tr]];view.innerHTML=`<div class="narrow wide"><div class="between wrap"><div class="row"><input type="number" id="analysisNumber" aria-label="Örnek numarası" min="1" max="${analyses.length}" value="${analysisIndex+1}"> / ${analyses.length}</div>${btn('randomA','Karışık','text')}${btn('nextAnalysis','Sıradaki cümle','soft')}</div><div class="panel"><h3>Önce anlam gruplarını bul</h3><p>Her renkli parçayı aç. Ana fiili ve ona bağlanan yan cümleleri incele.</p><div class="chunks">${arr.map(([s],i)=>btn('chunk',esc(s),'tone'+i,i)).join('')}</div><div id="explain">Bir parça seç.</div><div class="row wrap">${icon('listen','sound',0,'Dinle')}${btn('addline','Kutuma ekle','soft',0)}</div></div><div class="panel"><h3>Türkçe sırayı kur</h3><p>Parçaları doğal bir Türkçe cümle oluşturacak sırada seç.</p><div id="order" class="row wrap">${shuffle(arr).map(r=>btn('order',r[1],'tone'+arr.indexOf(r),r[3])).join('')}</div><blockquote id="built"></blockquote><div class="row wrap">${btn('resetA','Baştan kur','soft')}${btn('revealA','Çözümü göster','text')}</div></div></div>`
 }
 const norm=s=>s.toLowerCase().replace(/i\u0307/g,'i').replace(/[’]/g,"'").replace(/\bi'm\b/g,'i am').replace(/\b(i|we|you|they)'ll\b/g,'$1 will').replace(/\b(can't|cannot)\b/g,'can not').replace(/\b(did|do|does|is|was|were)n't\b/g,'$1 not').replace(/\b(he|she|it|that)'s\b/g,'$1 is').replace(/[^\p{L}\d]+/gu,' ').trim();
 function compare(raw,expected){
  let a=norm(raw),b=norm(expected),alt={'we need a solution':['we need a fix'],'i hardly slept last night':['i barely slept last night'],'i struggle to speak english':['i have trouble speaking english','i find it hard to speak english'],'dün gece neredeyse hiç uyumadım':['dün gece zar zor uyudum'],'şu an çalışmak içimden gelmiyor':['şu anda çalışmak istemiyorum']};
- if(a===b||alt[b]?.includes(a))return {ok:true,html:'<b class="green">Doğru, güzel iş!</b>'};
+ if(a===b||alt[b]?.includes(a)||(courses.lang()==='ja'&&a.replaceAll(' ','')===b.replaceAll(' ','')))return {ok:true,html:'<b class="green">Doğru, güzel iş!</b>'};
  let words=a.split(' '), missing=b.split(' ').filter(w=>{let i=words.indexOf(w);if(i<0)return true;words.splice(i,1);return false});
  return {ok:false,html:'<b>Örnekle karşılaştır</b><p>'+esc(expected)+'</p><span>'+(!missing.length&&!words.length?'Kelimeler aynı, sıralarını kontrol et.':(missing.length?'Örnekteki farklı kelimeler · '+esc(missing.join(', ')):'')+(words.length?'<br>Senin eklediklerin · '+esc(words.join(', ')):''))+'</span>'}
 }
 function newExercise(src=null){
+ if(!src){
+ const other=courses.lang()!=='en';
+ if(mode==='text'&&(other||Math.random()<.65)){
+ const a=pick([...atlas.books(),...atlas.dialogues()]).lines,i=Math.floor(Math.random()*(a.length-2));exercise={rows:a.slice(i,i+3)};return
+ }
+ if(mode==='sentence'&&(other||Math.random()<.65)){
+ let c=other?pick(courses.dueList().filter(x=>x.phrase)):null;
+ if(c&&Math.random()<.4)exercise={lex:c.id,rows:[[c.q,c.tr]]};else exercise={rows:[atlas.exerciseRows()]};return
+ }
+ }
  let options=priority().filter(c=>c.k===3||c.ex&&c.et), pool=options.filter(c=>due(c)||c.id>=1000&&c.last!==day());
- let c=pick((pool.length?pool:options).slice(0,12).filter(x=>exercise?.id!==x.id))||pool[0]||options[0];
+ let c=pick((pool.length?pool:options).filter(x=>exercise?.id!==x.id))||pool[0]||options[0];
  if(src)exercise={rows:src};
  else if(mode==='text'){let a=(db.cards.length>=3&&db.cards.some(seen)&&Math.random()<.6?buildStory():pick(readings)).lines,i=Math.floor(Math.random()*(a.length-2));exercise={rows:a.slice(i,i+3)}}
  else if(c)exercise={id:c.id,rows:[[c.ex&&c.et?c.ex:c.en,c.ex&&c.et?c.et:c.tr]]};
@@ -246,17 +261,17 @@ function newExercise(src=null){
 function translate(){
  if(!exercise)newExercise();
  lines=exercise.rows;let q=lines.map(r=>r[reverse?1:0]).join(' ');
- view.innerHTML=`<div class="narrow"><div class="between wrap"><div class="row">${['sentence','text'].map((m,i)=>btn('mode',i?'Metin':'Cümle','chip '+(mode===m?'on':''),m)).join('')}</div>${btn('reverse',reverse?'Türkçe → İngilizce':'İngilizce → Türkçe','soft')}</div><form class="panel" id="translate"><h2>${esc(q)}</h2><textarea name="response" required rows="5" maxlength="4000" placeholder="Çevirini yaz…" aria-label="Çevirin"></textarea><div class="row wrap"><button class="primary">Kontrol et</button>${btn('nextEx','Başka soru','soft')}${!reverse?icon('play','sound','','Dinle'):''}</div><div id="feedback"></div></form><p>Yerel kontrol, örnek yanıtları ve bazı eş anlamlı ifadeleri tanır. Başka doğru çeviriler de olabilir.</p></div>`
+ view.innerHTML=`<div class="narrow"><div class="between wrap"><div class="row">${['sentence','text'].map((m,i)=>btn('mode',i?'Metin':'Cümle','chip '+(mode===m?'on':''),m)).join('')}</div>${btn('reverse',reverse?'Türkçe → '+courses.current():courses.current()+' → Türkçe','soft')}</div><form class="panel" id="translate"><h2>${esc(q)}</h2><textarea name="response" required rows="5" maxlength="4000" placeholder="Çevirini yaz…" aria-label="Çevirin"></textarea><div class="row wrap"><button class="primary">Kontrol et</button>${btn('nextEx','Başka soru','soft')}${!reverse?icon('play','sound','','Dinle'):''}</div><div id="feedback"></div></form><p>Yerel kontrol, örnek yanıtları ve bazı eş anlamlı ifadeleri tanır. Başka doğru çeviriler de olabilir.</p></div>`
 }
-function chooseRole(id){let o=dialogs[id];modal(o.name,'<p>Hangi rolü oynamak istersin?</p><div class="stack">'+[o.a,o.b].map((t,i)=>btn('role',t,'soft',id*2+i)).join('')+'</div>')}
+function chooseRole(id){let o=atlas.dialogues()[id];modal(o.name,'<p>Hangi rolü oynamak istersin?</p><div class="stack">'+[o.a,o.b].map((t,i)=>btn('role',t,'soft',id*2+i)).join('')+'</div>')}
 function act(){
  if(!role)return shelves();
  const {o,who,step,log}=role;lines=o.lines;
- let end=step>=6;
- view.innerHTML=`<div class="narrow"><div class="between">${btn('endrole','Sahneler','text')}<b>${o.name} · Sen ${who?o.b:o.a}</b></div><div class="panel chatlog">${lines.slice(0,step).map(([en,tr],i)=>i%2!==who?line([en,tr],i,i%2?o.b:o.a):'<div class="mine"><b>'+esc(log[i].raw)+'</b><div>'+log[i].html+'</div></div>').join('')}${end?'<h3>Sahne tamamlandı.</h3><p>Bugünün kartıyla bir tur daha pratik yap.</p>'+btn('bonus','Kartıma geç','primary')+btn('endrole','Diğer sahneler','text'):`<form id="reply"><small>SENİN SIRAN</small><p>${esc(lines[step][1])}</p><textarea rows="2" required maxlength="500" name="response" aria-label="Cevap" placeholder="İngilizce yanıtla…"></textarea><div class="row wrap"><button class="primary">Gönder</button>${btn('hint','İpucu','soft')}${icon('dictate','mic','','Sesle yaz')}</div><p id="hint"></p></form>`}</div><p>Bu sahnede örnek repliklerle çalışıyorsun. Farklı ifadeleri gönderince karşılaştırabilirsin.</p></div>`;
+ let end=step>=lines.length;
+ view.innerHTML=`<div class="narrow"><div class="between">${btn('endrole','Sahneler','text')}<b>${o.name} · Sen ${who?o.b:o.a}</b></div><div class="panel chatlog">${lines.slice(0,step).map(([en,tr],i)=>i%2!==who?line([en,tr],i,i%2?o.b:o.a):'<div class="mine"><b>'+esc(log[i].raw)+'</b><div>'+log[i].html+'</div></div>').join('')}${end?'<h3>Sahne tamamlandı.</h3><p>Bugünün kartıyla bir tur daha pratik yap.</p>'+(courses.lang()==='en'?btn('bonus','Kartıma geç','primary'):link('box','Kutuma geç','primary'))+btn('endrole','Diğer sahneler','text'):`<form id="reply"><small>SENİN SIRAN</small><p>${esc(lines[step][1])}</p><textarea rows="2" required maxlength="500" name="response" aria-label="Cevap" placeholder="${courses.current()} yanıtla…"></textarea><div class="row wrap"><button class="primary">Gönder</button>${btn('hint','İpucu','soft')}${icon('dictate','mic','','Sesle yaz')}</div><p id="hint"></p></form>`}</div><p>Bu sahnede örnek repliklerle çalışıyorsun. Farklı ifadeleri gönderince karşılaştırabilirsin.</p></div>`;
  if(step>1)view.querySelector('form, .chatlog h3')?.scrollIntoView({block:'nearest'})
 }
-function dictate(){let Rec=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Rec)return toast('Bu tarayıcı sesli girişi desteklemiyor.');let r=new Rec(),el=$('#reply textarea');r.lang='en-US';r.onresult=e=>el.value=e.results[0][0].transcript;r.onerror=()=>toast('Ses alınamadı. Mikrofon iznini kontrol et.');r.start();toast('İngilizce konuşabilirsin.')}
+function dictate(){let Rec=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Rec)return toast('Bu tarayıcı sesli girişi desteklemiyor.');let r=new Rec(),el=$('#reply textarea');r.lang=locale6();r.onresult=e=>el.value=e.results[0][0].transcript;r.onerror=()=>toast('Ses alınamadı. Mikrofon iznini kontrol et.');r.start();toast(courses.current()+' konuşabilirsin.')}
 
 const scenes=[
  ['Scout','Their jungler is missing. Can you stay near the tower?','Ormancıları kayıp. Kulenin yakınında kalabilir misin?','I’ll hold the lane and wait for you.','I’ll chase them alone.','I’ll sell my shield.'],
@@ -318,14 +333,14 @@ const sections={story:'hikayeler',read:'okuma',music:'sarkilar',dialog:'diyalogl
 function route(){
  if(!db)return;
  if(arcade.openLink(location.hash))return;
- if(courses.lang()!=='en'&&location.hash){db.lang='en';save()}
+ if(courses.lang()!=='en'&&location.hash==='#sarkilar'){db.lang='en';atlas.arrange();save()}
  const [section,number]=location.hash.slice(1).split('/');
  let k=Object.keys(sections).find(k=>sections[k]===section);
  if(!k)return go('home');
  let n=Number(number)-1;
- if(k==='story')plotIndex=Number.isInteger(n)&&libraryStories[n]?n:recommend();
+ if(k==='story'&&courses.lang()==='en')plotIndex=Number.isInteger(n)&&libraryStories[n]?n:recommend();
  go(k);
- if(k!=='story'&&Number.isInteger(n)&&collection()[n]){reader=collection()[n];shelves()}
+ if((k!=='story'||courses.lang()!=='en')&&Number.isInteger(n)&&collection()[n]){reader=collection()[n];shelves()}
 }
 function setSection(n){
  let hash=sections[page]?'#'+sections[page]+(Number.isInteger(n)&&n>=0?'/'+(n+1):''):'';
@@ -333,11 +348,11 @@ function setSection(n){
 }
 function go(id){
  if(page==='game'&&!arcade.leave())return;
- if(courses.lang()!=='en'&&!['home','box','stats','game','friends','settings','unit','coursework'].includes(id))id='home';
+ if(courses.lang()!=='en'&&id==='music')id='home';
  stop();dlg.close();document.body.classList.remove('menu');$('#tip').hidden=true;
  bookSearch='';topic='';page=id;setSection();role=reader=game=exercise=null;showTr=false;if(page==='box'){filter='all';type=-1;query=''}render();window.scrollTo(0,0)
 }
-function render(){chromeUI();const en=courses.lang()==='en';({home:en?home:courses.hub,box:en?box:courses.boxView,unit:courses.lesson,coursework:courses.deck,friends:club.renderFriends,cards,story,read:shelves,dialog:shelves,music:shelves,role:act,game:games,stats:statsPage,settings,translate,analysis:analyze})[page]()}
+function render(){chromeUI();const en=courses.lang()==='en';({home:en?home:courses.hub,box:en?box:courses.boxView,atlas:atlas.library,atlasDeck:atlas.deck,unit:courses.lesson,coursework:courses.deck,friends:club.renderFriends,cards,story:en?story:shelves,read:shelves,dialog:shelves,music:shelves,role:act,game:games,stats:statsPage,settings,translate,analysis:analyze})[page]()}
 function addFrom(item){
  const prev=findWord(item.en);if(prev)return detail(prev);edit(item)
 }
@@ -353,7 +368,7 @@ document.addEventListener('submit',e=>{
  else if(f.id==='choose'){let a=[...f.querySelectorAll(':checked')];if(a.length>3){f.querySelector('.primary').textContent='En fazla 3 kart seç';return}chosen=a.map(e=>+e.value);dlg.close();stop();reader=null;plotIndex=recommend();story();scrollTo(0,0)}
  else if(f.id==='translate'){
  if(!o.response)return;const expected=lines.map(r=>r[reverse?0:1]).join(' '),result=compare(o.response,expected);
- if(result.ok&&!exercise.done){exercise.done=true;let c=card(exercise.id);if(c)rate(c,2);else award(8)}
+ if(result.ok&&!exercise.done){exercise.done=true;let c=card(exercise.id);if(exercise.lex!=null)courses.train(courses.lang(),exercise.lex,true);else if(c)rate(c,2);else award(8)}
  $('#feedback').innerHTML='<blockquote>'+result.html+'</blockquote>'+(!result.ok?btn('retryEx','Tekrar listesine al','soft'):'')+lines.map((l,i)=>line(l,i)).join('')
  }else if(f.id==='reply'){
  if(!o.response)return;const i=role.step,r=compare(o.response,role.o.lines[i][0]);role.log[i]={...r,raw:o.response};role.step+=2;if(role.cards&&r.ok)rate(role.cards[(i-1)/2],2);else award(r.ok?6:1);act()
@@ -410,8 +425,8 @@ document.addEventListener('click',e=>{
  case 'word':{let w=b.dataset.word,tr=lookup(w);pending={en:w,tr,k:0,ex:lines[i][0],et:lines[i][1]};
  modal(esc(w),'<p>'+esc(tr||'Bu kelimenin anlamını kendin ekleyebilirsin.')+'</p><blockquote>'+esc(lines[i][0])+'<p>'+esc(lines[i][1])+'</p></blockquote><div class="row">'+btn('saveWord',findWord(w)?'Kutumdaki kart':'Kutuma ekle','primary')+icon('sayWord','sound','','Dinle')+'</div>');break}
  case 'sayWord':speak(pending.en);break;
- case 'saveWord':addFrom(pending);break;
- case 'addline':addFrom({en:lines[i][0],tr:lines[i][1],k:3});break;
+ case 'saveWord':if(courses.lang()!=='en'){if(pending.tr){atlas.addLine([pending.en,pending.tr]);dlg.close()}else{modal('Yeni kart','<form id="lexAdd"><label>'+courses.current()+'<input name="q" value="'+esc(pending.en)+'" required maxlength="200"></label><label>Türkçe<input name="tr" required maxlength="200"></label><button class="primary">Kaydet</button></form>')}break}addFrom(pending);break;
+ case 'addline':if(courses.lang()!=='en'){atlas.addLine(lines[i]);break}addFrom({en:lines[i][0],tr:lines[i][1],k:3});break;
  case 'choose':picker();break;
  case 'newstory':reader=null;stop();plotIndex=(plotIndex+1)%libraryStories.length;showTr=false;story();scrollTo(0,0);break;
  case 'volume':reader=null;stop();plotIndex=i;showTr=false;story();scrollTo(0,0);break;
@@ -434,16 +449,16 @@ document.addEventListener('click',e=>{
  case 'mode':mode=id;newExercise();translate();break;
  case 'nextEx':newExercise();translate();break;
  case 'reverse':reverse=!reverse;translate();break;
- case 'retryEx':{let q=card(exercise.id);if(q){rate(q,0);toast('Tekrar listene alındı.');b.remove()}else addFrom({en:lines.map(l=>l[0]).join(' '),tr:lines.map(l=>l[1]).join(' '),k:3});break}
+ case 'retryEx':{if(courses.lang()!=='en'){if(exercise.lex!=null)courses.train(courses.lang(),exercise.lex,false);else atlas.addLine([lines.map(x=>x[0]).join(' '),lines.map(x=>x[1]).join(' ')]);break}let q=card(exercise.id);if(q){rate(q,0);toast('Tekrar listene alındı.');b.remove()}else addFrom({en:lines.map(l=>l[0]).join(' '),tr:lines.map(l=>l[1]).join(' '),k:3});break}
  case 'personalRole':{
  const batch=priority().slice(0,3);if(!batch.length)return toast('Önce kart ekle.');
  let prompts=[['Can you help me with my English homework?','İngilizce ödevime yardım edebilir misin?'],['Great. Can we practice another one?','Harika. Bir tane daha çalışabilir miyiz?'],['What about the last one on my list?','Listemin sonuncusu nasıl?']];
  role={who:1,step:1,log:{},cards:batch,o:{name:'İngilizce kulübü',a:'Öğrenci',b:'Eğitmen',lines:batch.flatMap((x,j)=>[prompts[j],x.ex&&x.et?[x.ex,x.et]:[x.en,x.tr]])}};act();break}
  case 'act':chooseRole(i);break;
- case 'role':go('role');role={who:i%2,o:dialogs[Math.floor(i/2)],log:{},step:i%2};act();break;
+ case 'role':go('role');role={who:i%2,o:atlas.dialogues()[Math.floor(i/2)],log:{},step:i%2};act();break;
  case 'endrole':go('role');break;
  case 'dictate':dictate();break;
- case 'hint':$('#hint').textContent=lines[role.step][0].split(' ').map((w,i)=>i<2||$('#hint').textContent?w:'_'.repeat(w.length)).join(' ');break;
+ case 'hint':if(courses.lang()==='ja'){$('#hint').textContent=$('#hint').textContent?lines[role.step][0]:lines[role.step][0].slice(0,3)+'…';break}$('#hint').textContent=lines[role.step][0].split(' ').map((w,i)=>i<2||$('#hint').textContent?w:'_'.repeat(w.length)).join(' ');break;
  case 'bonus':begin(focus());break;
  case 'game':startGame(id);break;
  case 'leavegame':go('game');break;
@@ -460,4 +475,4 @@ document.addEventListener('click',e=>{
  }
 });
 window.addEventListener('hashchange',route);
-account.start();
+document.addEventListener('DOMContentLoaded',()=>account.start());
