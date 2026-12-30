@@ -160,7 +160,10 @@ Birlikte arayalım.|Vamos a buscarlo juntos.|一緒に探しましょう。|Issh
 ];
 const labels={en:'İngilizce',es:'İspanyolca',ja:'Japonca'};
 const rows=units.flatMap(([name,es,ja,raw],unit)=>pairs(raw).map(([tr,es,ja,rom],i)=>({unit,tr,es,ja,rom,phrase:i>=8,id:unit*12+i})));
-const bank=lang=>lang==='en'?seeds.flat().map(([q,tr],id)=>({q,tr,id})):rows.map(r=>({...r,q:r[lang]}));
+// Keep original indices for previously shared matches.
+const legacyEnglish=seeds.flat().map(([q,tr],id)=>({q,tr,id}));
+const englishBank=legacyEnglish.concat(englishRows.map(([topic,band,tr,q],i)=>({q,tr,band,id:i+legacyEnglish.length})));
+const bank=lang=>lang==='en'?englishBank:rows.map(r=>({...r,q:r[lang]}));
 
 const lang=()=>db.lang||'en', current=()=>labels[lang()];
 const init=()=>{
@@ -174,8 +177,8 @@ const dueList=()=>all().filter(r=>info(r.id)?.due<=day());
 const all=()=>[...bank(lang()),...store().custom];
 function train(l,id,ok){
  if(l==='en'){
- const row=seeds.flat()[id],c=row&&findWord(row[0]);
- if(c&&c.tr===row[1])rate(c,ok?2:0);else award(ok?5:1);return
+ const row=englishBank[id],c=row&&db.cards.find(x=>x.en.toLowerCase()===row.q.toLowerCase());
+ if(c&&c.tr===row.tr)rate(c,ok?2:0);else award(ok?5:1);return
  }
  const s=db.study[l].records[id]??={stage:0,due:day(),miss:0};
  if(!ok){s.stage=0;s.miss++}else if(s.due<=day())s.stage=Math.min(7,s.stage+1);

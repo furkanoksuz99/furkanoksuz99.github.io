@@ -1,3 +1,15 @@
+.bands{display:flex;flex-wrap:wrap;gap:7px;margin-top:19px}
+.bands button{border:1px solid #cfdbd3;border-radius:30px;padding:8px 17px;background:#fffefa;color:#294e42;font-weight:700}
+.bands button[aria-pressed=true]{background:#154f41;color:white;border-color:#154f41}
+.bands button:hover{box-shadow:0 0 0 2px #80bdaa66}
+.wordGrid .band{display:inline-block;font-size:14px;font-weight:700;letter-spacing:.04em;border-radius:7px;padding:6px 10px}
+.bB1{background:#def3e7;color:#215a42}.bB2{background:#ffedc9;color:#72430a}.bC1{background:#efe7ff;color:#553090}
+.wordGrid article:has(.usage){grid-template-rows:auto auto 1fr auto auto}
+.usage{margin-bottom:10px;font-size:14px;color:#2e6651}
+.usage summary{cursor:pointer;font-weight:700}
+.context7{margin:10px 0;padding:10px 12px;border-left:3px solid #d89852;background:#f8f5ed;text-align:left;color:#273f35;line-height:1.5}
+.context7 p{margin:6px 0 0;font-size:.94em;color:#4d635b}
+@media(max-width:480px){.bands button{padding:8px 12px}.wordGrid .usage{font-size:13px}}
 .atlasHead,.atlasTools,.pager,.wordGrid,.wordGrid article{display:grid;gap:16px}
 .atlasHead{grid-template-columns:1fr auto;align-items:center;padding:28px 32px;border-radius:17px;background:#153d34;color:#fffbef}
 .atlasHead small{font-size:15px;color:#f8da9f;font-weight:700}

@@ -18,23 +18,27 @@ const arcade=(()=>{
  ${history.length?'<section class="panel"><h3>Son kapışmalar</h3>'+history.map(m=>`<div class="between cal"><b>${esc(m.name)}</b><span>${esc(label(m.l))}</span><b>${m.score} – ${m.other}</b></div>`).join('')+'</section>':''}`
  }
  function makeDeck(l,single){
- const bank=courses.bank(l);
+ const bank=l==='en'?courses.bank(l).filter(r=>r.band):courses.bank(l);
  let pool=single&&l!=='en'?courses.all():bank;
  const priorityRow=r=>l==='en'?findWord(r.q):courses.info(r.id,l);
  const weight=r=>{let c=priorityRow(r);if(!c)return 1;return c.due<=day()&&(l!=='en'||seen(c))?3:c.due>day()?0:1};
  pool=shuffle(pool);if(single)pool.sort((a,b)=>weight(b)-weight(a));
  const tr=new Set();return pool.filter(r=>!tr.has(r.tr)&&tr.add(r.tr)).slice(0,8).map(r=>{
  const choices=shuffle(bank.filter(x=>x.tr!==r.tr&&x.q!==r.q&&(l==='en'||x.phrase===!!r.phrase)));
- const unique=choices.filter((v,i)=>choices.findIndex(x=>x.tr===v.tr||x.q===v.q)===i);
+ const unique=[];
+ for(const v of choices){
+ if(!unique.some(x=>x.tr===v.tr||x.q===v.q))unique.push(v);
+ if(unique.length===3)break
+ }
  return {id:r.id,opts:shuffle([r.id,...unique.slice(0,3).map(x=>x.id)])}
  })
  }
  let shared;
  function openLink(hash){
- const result=/^#mac\/(en|es|ja)\/([0-8])\/([a-f0-9]{80})$/.exec(hash);
+ const result=/^#mac\/(en|es|ja)\/([0-8])\/([a-f0-9]{80}|[a-f0-9]{120})$/.exec(hash);
  if(!result)return false;
  const [,l,n,data]=result,bank=courses.bank(l);
- const deck=data.match(/.{10}/g).map(part=>{const [id,...opts]=part.match(/../g).map(x=>parseInt(x,16));return {id,opts}});
+ const wide=data.length===120;const deck=data.match(wide?/.{15}/g:/.{10}/g).map(part=>{const [id,...opts]=part.match(wide?/.../g:/../g).map(x=>parseInt(x,16));return {id,opts}});
  if(new Set(deck.map(d=>d.id)).size!==8||!deck.every(d=>d.opts.includes(d.id)&&new Set(d.opts).size===4&&d.opts.every(v=>bank[v])))return false;
  shared={l,deck,target:Number(n)};go('game');
  modal('Kapışma daveti','<p>'+label(l)+' · 8 soru · Her soru için 15 saniye. Arkadaşının skorunu tur sonunda göreceksin.</p>'+btn('playShared','Tura başla','primary'));
@@ -42,7 +46,7 @@ const arcade=(()=>{
  }
  async function shareRound(){
  if(round?.mode!=='link'||!round.finished)return;
- const data=round.deck.flatMap(d=>[d.id,...d.opts]).map(v=>v.toString(16).padStart(2,'0')).join('');
+ const data=round.deck.flatMap(d=>[d.id,...d.opts]).map(v=>v.toString(16).padStart(round.l==='en'?3:2,'0')).join('');
  const link=location.origin+location.pathname+'#mac/'+round.l+'/'+round.score+'/'+data;
  try{await navigator.clipboard.writeText(link);toast('Davet bağlantısı kopyalandı.')}catch{modal('Davet bağlantısı','<input aria-label="Bağlantı" readonly value="'+esc(link)+'">');dlg.querySelector('input').select()}
  }
