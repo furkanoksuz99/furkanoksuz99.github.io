@@ -75,7 +75,7 @@ const account=(()=>{
   const create=mode==='signup',restore=mode==='import',old=create&&legacy();
   const help=restore?'Başka bir tarayıcıdan aldığın şifreli profil dosyasını seç.':create?'Bu tarayıcıda kendine ait bir çalışma alanı aç.':'Kelimelerine ve çalışmalarına kaldığın yerden devam et.';
   const choose=(id,t)=>'<button type="button" class="text" data-screen="'+id+'">'+t+'</button>';
-  $('#gate').innerHTML=`<div class="login"><div class="loginart">${logo()}<h2>Her gün biraz<br>İngilizce.</h2></div><div class="signin"><h1>${restore?'Profilini taşı':create?'Profil oluştur':'Giriş yap'}</h1><p>${help}</p>
+  $('#gate').innerHTML=`<div class="login"><div class="loginart">${logo()}<h2>Her gün yeni<br>bir kelime.</h2></div><div class="signin"><h1>${restore?'Profilini taşı':create?'Profil oluştur':'Giriş yap'}</h1><p>${help}</p>
   <form id="enter" data-mode="${mode}">
   ${create?'<label>Adın<input name="given" required maxlength="25" autocomplete="given-name" placeholder="Sana nasıl hitap edelim?"></label>':''}
   ${restore?'<label>Şifreli profil dosyası<input type="file" accept=".json" name="file" required></label>':nameField}
@@ -111,7 +111,7 @@ const account=(()=>{
   }else{
    checkUsername(u);row=await read(u);({data,k}=await unlock(row,pw))
   }
-  active=row;secret=k;db=data;
+  active=row;secret=k;db=data;courses.init();club.start();
   f.reset();$('#gate').replaceChildren();document.body.classList.remove('locked');route()
  }
  function profile(){
@@ -125,7 +125,7 @@ const account=(()=>{
   if(!active||closing)return;closing=true;stop();
   document.body.inert=true;await queue;
   if(failed&&!confirm('Son değişiklikler kaydedilemedi. Yedek almadan çıkmak istiyor musun?')){closing=false;document.body.inert=false;return}
-  active=null;secret=null;db=null;document.body.classList.add('locked');location.reload()
+  club.pause();active=null;secret=null;db=null;document.body.classList.add('locked');location.reload()
  }
  async function start(){
   try{if(!globalThis.crypto?.subtle||!globalThis.indexedDB)fail('Tarayıcı desteği bulunamadı.');await open();
@@ -159,5 +159,5 @@ const account=(()=>{
  });
  window.addEventListener('beforeunload',e=>{if(!closing&&(saving||failed)){e.preventDefault();e.returnValue=true}});
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
- return {start,save,logout,status,profile,explain:'Şifreli profilini başka bir tarayıcının giriş ekranından yükleyebilirsin. Aşağıdaki JSON yedeği ise parolasızdır ve yalnızca çalışma verilerini içerir.'}
+ return {start,save,logout,status,profile,explain:'Şifreli profilini başka bir tarayıcının giriş ekranından yükleyebilirsin. Aşağıdaki JSON yedeği ise parolasızdır ve arkadaş kodunu ve mesajları içermez. Şifreli profili iki cihazda aynı anda açma.'}
 })();

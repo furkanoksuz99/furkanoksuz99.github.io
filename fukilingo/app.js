@@ -2,6 +2,7 @@
 const $=q=>document.querySelector(q), view=$('#view'), dlg=$('dialog');
 readings.push(...extraReadings);
 const paths={
+ friends:'M8 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8M1 21v-2q0-5 7-5t7 5v2M15 4a4 4 0 0 1 0 8m2 3q6 0 6 6',
  exit:'M10 4H4v16h6m5-13 5 5-5 5m-6-5h11',
  bookmark:'M6 3h12v18l-6-4-6 4Z', down:'M5 9l7 7 7-7',
  home:'M3 10L12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z',
@@ -45,7 +46,7 @@ let timer;
 function toast(s){$('#toast').textContent=s;$('#toast').classList.add('show');clearTimeout(timer);timer=setTimeout(()=>$('#toast').classList.remove('show'),3000)}
 function save(){account.save(db)}
 const card=id=>db.cards.find(c=>c.id===+id), seen=c=>c.hits+c.miss>0, due=c=>seen(c)&&c.due<=day(), stats=(d=day())=>db.days[d]||{xp:0,ids:[]};
-function award(xp,c){let s=db.days[day()]??={xp:0,ids:[]};s.xp+=xp;if(c&&!s.ids.includes(c.id))s.ids.push(c.id);save();chromeUI()}
+function award(xp,c){let s=db.days[day()]??={xp:0,ids:[]};s.xp+=xp;if(c&&!s.ids.includes(c.id))s.ids.push(c.id);save();chromeUI();club.update()}
 function streak(){let n=0,d=day()-(stats().xp?0:1);while(stats(d--).xp)n++;return n}
 function rate(c,r){
  const intervals=[0,1,3,5,10,21,45,90];
@@ -62,21 +63,21 @@ function daily(){
  return old.slice(0,Math.max(db.cards.filter(due).length,db.goal-stats().ids.length))
 }
 const focus=(n=3)=>priority().slice(0,n);
-const menu=[['home','Ana sayfa','home'],['box','Kelime kutum','box'],['stats','İlerlemem','chart'],['story','Hikâyeler','book'],['read','Okuma','page'],['analysis','Cümle analizi','split'],['dialog','Diyaloglar','chat'],['translate','Çeviri pratiği','globe'],['role','Rol yapma','mic'],['music','Şarkılar','note'],['game','Oyunlar','game'],['settings','Ayarlar','settings']];
+const menu=[['home','Ana sayfa','home'],['box','Kelime kutum','box'],['stats','İlerlemem','chart'],['story','Hikâyeler','book'],['read','Okuma','page'],['analysis','Cümle analizi','split'],['dialog','Diyaloglar','chat'],['translate','Çeviri pratiği','globe'],['role','Rol yapma','mic'],['music','Şarkılar','note'],['game','Oyunlar','game'],['friends','Arkadaşlar','friends'],['unit','Dersler','book'],['coursework','Kart çalışması','cards'],['settings','Ayarlar','settings']];
 let page='home',type=-1,filter='all',query='',session,lines=[],reader,plotIndex=0,chosen=[],exercise,role,game,mode='sentence',reverse=false,analysisIndex=0,showTr=false;
 const sub=(title,desc,side='')=>`<div class="between sub"><div><h2>${title}</h2><p>${desc}</p></div>${side}</div>`;
 const empty=t=>`<div class="panel center">${t}</div>`, tags=a=>a.map(c=>btn('detail',esc(c.en),'chip',c.id)).join('');
 const brand=()=>link('home','<img src="fuki.svg" alt="">Fukilingo','logo');
 function chromeUI(){
- const meta=menu.find(x=>x[0]===page)||menu[1];
- const nav=id=>{const [,t,k]=menu.find(x=>x[0]===id);return link(id,ic(k,20)+t+(id==='box'?'<em>'+db.cards.length+'</em>':''),id===meta[0]?'active':'')};
+ const meta=menu.find(x=>x[0]===page)||menu[1],en=courses.lang()==='en';
+ const nav=id=>{const [,t,k]=menu.find(x=>x[0]===id);return link(id,ic(k,20)+t+(id==='box'?'<em>'+(en?db.cards.length:courses.all().length)+'</em>':id==='friends'?'<em id="friendsBadge" hidden></em>':''),id===meta[0]?'active':'')};
  const group=(title,...ids)=>(title?'<small>'+title+'</small>':'')+ids.map(nav).join('');
  const initials=esc(db.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toLocaleUpperCase('tr'));
  const xp=Object.values(db.days).reduce((s,a)=>s+a.xp,0);
- $('#rail').innerHTML=`<div class="between brandline">${brand()}${icon('menu','x','','Menüyü kapat')}</div><nav aria-label="Bölümler">${group('','home','box','stats')}${group('Kütüphane','story','read','dialog','music')}${group('Pratik','analysis','translate','role','game')}</nav><div class="railend">${nav('settings')}<div class="userline">${btn('go','<span class="avatar">'+initials+'</span><span class="username">'+esc(db.name)+'<small>'+xp+' XP</small></span>','person','settings','Profil ve ayarlar')}${icon('logout','exit','','Çıkış yap')}</div></div>`;
- $('header').innerHTML=`<div class="top"><div class="row"><button class="hamb" data-a="menu" aria-label="Menü">${ic('menu')}</button><span class="crumb">${page==='home'?'Ana sayfa':page==='cards'?'Kart çalışması':meta[1]}</span>${brand()}</div><div class="row actions"><span id="sync" role="status"></span>${btn('go',ic('fire',19)+streak()+' gün','flame counter','stats','Çalışma serim')}${btn('remind',ic('bell',21),'bell '+(daily().length?'dot':''),'','Hatırlatmalar')}${btn('go',initials,'avatar','settings','Hesabım')}</div></div>`;
+ $('#rail').innerHTML=`<div class="between brandline">${brand()}${icon('menu','x','','Menüyü kapat')}</div><nav aria-label="Bölümler">${group('','home','box','stats','friends','game')}${en?'':'<small>Çalışma dili</small>'+courses.picker()}${en?group('Kütüphane','story','read','dialog','music')+group('Pratik','analysis','translate','role'):''}</nav><div class="railend">${nav('settings')}<div class="userline">${btn('go','<span class="avatar">'+initials+'</span><span class="username">'+esc(db.name)+'<small>'+xp+' XP</small></span>','person','settings','Profil ve ayarlar')}${icon('logout','exit','','Çıkış yap')}</div></div>`;
+ $('header').innerHTML=`<div class="top"><div class="row"><button id="mobileNotice" class="hamb" data-a="menu" aria-label="Menü">${ic('menu')}</button><span class="crumb">${page==='home'?'Ana sayfa':page==='cards'?'Kart çalışması':meta[1]}</span>${brand()}</div><div class="row actions">${courses.picker()}<span id="sync" role="status"></span>${btn('go',ic('fire',19)+streak()+' gün','flame counter','stats','Çalışma serim')}${btn('remind',ic('bell',21),'bell '+((en?daily().length:courses.dueList().length)?'dot':''),'','Hatırlatmalar')}${btn('go',initials,'avatar','settings','Hesabım')}</div></div>`;
  $('#pageTitle').innerHTML=page==='home'?'':`<div class="between"><h1>${page==='cards'?'Kart çalışması':meta[1]}</h1></div>`;
- account.status()
+ account.status();club.badge()
 }
 function week(){
  const days=['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'],start=-(new Date().getDay()+6)%7;
@@ -115,12 +116,12 @@ function mark(r){let s=session,c=card(s.q.shift());if(r>=0){s.count++;rate(c,r);
 
 let speechToken=0;
 function stop(){speechToken++;window.speechSynthesis?.cancel();document.querySelectorAll('.speaking').forEach(e=>e.classList.remove('speaking'))}
-function speak(text,i=-1,all=false){
+function speak(text,i=-1,all=false,locale='en-US'){
  stop();if(!window.speechSynthesis)return toast('Tarayıcın sesli okumayı desteklemiyor.');
- const token=speechToken, u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=db.speed;
+ const token=speechToken, u=new SpeechSynthesisUtterance(text);u.lang=locale;u.rate=db.speed;
  const el=$('#line'+i);el?.classList.add('speaking');if(all)el?.scrollIntoView({block:'nearest'});
  u.onend=()=>{if(speechToken!==token)return;el?.classList.remove('speaking');if(all&&i+1<lines.length)speak(lines[i+1][0],i+1,true)};
- u.onerror=()=>{if(speechToken===token){el?.classList.remove('speaking');toast('Ses açılamadı. Cihazdaki İngilizce sesi kontrol et.')}};
+ u.onerror=()=>{if(speechToken===token){el?.classList.remove('speaking');toast('Ses açılamadı. Cihazdaki dil sesini kontrol et.')}};
  speechSynthesis.speak(u)
 }
 const findWord=w=>db.cards.find(c=>c.en.toLowerCase()===w.toLowerCase()),lookup=w=>{const k=w.toLowerCase().replaceAll('’',"'");return findWord(w)?.tr||(Object.hasOwn(vocab,k)?vocab[k]:'')};
@@ -265,7 +266,7 @@ const scenes=[
  ['Scout','We have a clear path to the base. Push together!','Üsse giden yol açık. Birlikte ilerleyin!','I’m right behind you.','I’m heading home for dinner.','I’ve lost my keyboard.']
 ];
 function games(){
- if(!game){view.innerHTML=`<div class="panel gamecover"><small>TAKIM MACERASI</small><h2>Sisli Vadi</h2><p>Takımınla konuş. Beş görevde doğru kararı ver ve kaleyi kurtar.</p>${btn('game','Maceraya başla','primary','arena')}</div>${sub('Kart oyunları','Sorular önce tekrar bekleyen kartlarından seçilir.')}<div class="shelves">${btn('game',ic('bolt')+'Anlam avı','shelf','quick')}${btn('game',ic('cards')+'Eşini bul','shelf','match')}</div>`;return}
+ if(!game)return arcade.lobby();
  let g=game,c=g.a[g.i],top='<div class="between">'+btn('leavegame','Oyunlar','text')+'<b>'+g.score+' doğru · '+g.miss+' hata</b></div>';
  let html='';
  if(g.done)html=empty('<h2>'+(!g.miss?'Kusursuz tur!':'Tur tamamlandı!')+'</h2><p>'+g.score+' doğru · '+g.miss+' hata</p>'+btn('game','Tekrar oyna','primary',g.kind)+btn('leavegame','Oyunlar','text'));
@@ -297,6 +298,7 @@ function match(b,id){
  else{g.miss++;rate(card(selected[0].dataset.id),0);toast('Eşleşmedi, tekrar dene.')}
 }
 function statsPage(){
+ if(courses.lang()!=='en'){view.innerHTML=courses.progress()+'<div class="panel">'+week()+'</div>';return}
  let old=db.cards.filter(seen),hard=old.filter(c=>c.miss).sort((a,b)=>b.miss-a.miss);
  view.innerHTML=`<div class="shelves">${[['Çalışılan kart',old.length],['Tekrar bekleyen',db.cards.filter(due).length],['Günlük seri',streak()]].map(([t,n])=>'<div class="panel"><h2>'+n+'</h2>'+t+'</div>').join('')}</div><div class="duo"><div class="panel">${week()}</div><div class="panel"><h3>Tekrar takvimi</h3>${Array.from({length:8},(_,i)=>'<div class="between cal"><span>'+(i?dateFmt(day(i)):'Bugün')+'</span><b>'+old.filter(c=>i?c.due===day(i):due(c)).length+' kart</b></div>').join('')}</div></div><div class="panel"><h3>Zorlandıkların</h3><p>Takıldığın kartlar hikâyelerde ve oyunlarda öncelik kazanır.</p><div class="row wrap">${tags(hard)||'Henüz zorlandığın kart yok.'}</div></div>`
 }
@@ -305,11 +307,18 @@ function settings(){
 }
 function valid(data){
  let str=x=>typeof x==='string'&&x.length<=4000,num=x=>Number.isSafeInteger(x)&&x>=0;
+ if(data.study!==undefined&&(!data.study||!['es','ja'].every(l=>{
+ const d=data.study[l];return d&&[0,1].includes(d.level)&&typeof d.rom==='boolean'&&Array.isArray(d.custom)&&d.custom.every(r=>num(r.id)&&r.id>=1000&&str(r.q)&&str(r.tr)&&str(r.rom)&&r.unit===-1)&&d.records&&typeof d.records==='object'&&Object.values(d.records).every(r=>num(r.due)&&num(r.stage)&&r.stage<=7&&num(r.miss))
+ })))return false;
+ if(data.records!==undefined&&(!data.records||typeof data.records!=='object'||!Object.values(data.records).every(num)))return false;
+ if(data.matches!==undefined&&(!Array.isArray(data.matches)||!data.matches.every(m=>str(m.name)&&['en','es','ja'].includes(m.l)&&num(m.score)&&num(m.other))))return false;
  return str(data.name)&&data.name.trim()&&num(data.goal)&&data.goal>0&&data.goal<=100&&[.65,.75,.9,1,1.2].includes(data.speed)&&num(data.next)&&Array.isArray(data.cards)&&new Set(data.cards.map(c=>c.id)).size===data.cards.length&&data.cards.every(c=>[c.id,c.k,c.due,c.hits,c.miss,c.last,c.stage].every(num)&&c.k<4&&c.id<data.next&&c.stage<=7&&[c.en,c.tr,c.ex,c.et].every(str))&&Array.isArray(data.saved)&&data.saved.every(o=>str(o.name)&&str(o.tag)&&Array.isArray(o.cards)&&o.cards.every(num)&&Array.isArray(o.lines)&&o.lines.every(l=>Array.isArray(l)&&str(l[0])&&str(l[1])))&&data.days&&Object.values(data.days).every(d=>num(d.xp)&&Array.isArray(d.ids)&&d.ids.every(num))
 }
 const sections={story:'hikayeler',read:'okuma',music:'sarkilar',dialog:'diyaloglar'};
 function route(){
  if(!db)return;
+ if(arcade.openLink(location.hash))return;
+ if(courses.lang()!=='en'&&location.hash){db.lang='en';save()}
  const [section,number]=location.hash.slice(1).split('/');
  let k=Object.keys(sections).find(k=>sections[k]===section);
  if(!k)return go('home');
@@ -323,10 +332,12 @@ function setSection(n){
  if(location.hash!==hash)history.replaceState(null,'',location.pathname+location.search+hash)
 }
 function go(id){
+ if(page==='game'&&!arcade.leave())return;
+ if(courses.lang()!=='en'&&!['home','box','stats','game','friends','settings','unit','coursework'].includes(id))id='home';
  stop();dlg.close();document.body.classList.remove('menu');$('#tip').hidden=true;
  bookSearch='';topic='';page=id;setSection();role=reader=game=exercise=null;showTr=false;if(page==='box'){filter='all';type=-1;query=''}render();window.scrollTo(0,0)
 }
-function render(){chromeUI();({home,box,cards,story,read:shelves,dialog:shelves,music:shelves,role:act,game:games,stats:statsPage,settings,translate,analysis:analyze})[page]()}
+function render(){chromeUI();const en=courses.lang()==='en';({home:en?home:courses.hub,box:en?box:courses.boxView,unit:courses.lesson,coursework:courses.deck,friends:club.renderFriends,cards,story,read:shelves,dialog:shelves,music:shelves,role:act,game:games,stats:statsPage,settings,translate,analysis:analyze})[page]()}
 function addFrom(item){
  const prev=findWord(item.en);if(prev)return detail(prev);edit(item)
 }
@@ -374,6 +385,7 @@ document.addEventListener('click',e=>{
  case 'menu':document.body.classList.toggle('menu');break;
  case 'close':dlg.close();stop();break;
  case 'remind':{
+ if(courses.lang()!=='en'){const n=courses.dueList().length;modal('Hatırlatmalar','<p>'+n+' kartın tekrar zamanı geldi.</p>'+(n?btn('reviewNow','Tekrar et','primary'):link('home','Derslere dön','soft')));break}
  let list=db.cards.filter(due);modal('Hatırlatmalar','<p>'+list.length+' kartın tekrar zamanı geldi. Bugünkü turunda '+daily().length+' kart var.</p><div class="row wrap">'+tags(list)+'</div><div class="stack">'+btn('start','Çalışmaya başla','primary')+link('stats','Tekrar takvimi','soft')+'</div>');break}
  case 'add':edit();break;
  case 'edit':edit(c);break;
@@ -442,9 +454,9 @@ document.addEventListener('click',e=>{
  if(g.scene){award(i===0?5:1)}else rate(g.a[g.i],i===0?2:0);
  $('#gamefeedback').innerHTML='<p>'+(i===0?'Doğru! ':'Doğru cevap · ')+esc(g.answer)+'</p>'+btn('nextgame',g.i+1===g.a.length?'Sonucu gör':'Devam et','primary');break}
  case 'nextgame':game.done=++game.i===game.a.length;games();break;
- case 'backup':{let x=document.createElement('a');x.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));x.download='fukilingo-'+day()+'.json';x.click();setTimeout(()=>URL.revokeObjectURL(x.href),5000);break}
+ case 'backup':{let x=document.createElement('a');x.href=URL.createObjectURL(new Blob([JSON.stringify({...db,club:undefined})],{type:'application/json'}));x.download='fukilingo-'+day()+'.json';x.click();setTimeout(()=>URL.revokeObjectURL(x.href),5000);break}
  case 'restore':$('#file').click();break;
- case 'confirmRestore':db=pending;chosen=[];save();go('home');toast('Yedek yüklendi.');break
+ case 'confirmRestore':db={...pending,club:db.club};courses.init();chosen=[];save();go('home');toast('Yedek yüklendi.');break
  }
 });
 window.addEventListener('hashchange',route);
