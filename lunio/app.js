@@ -1,6 +1,8 @@
 'use strict';
 const $=q=>document.querySelector(q), view=$('#view'), dlg=$('dialog');
+readings.push(...extraReadings);
 const paths={
+ bookmark:'M6 3h12v18l-6-4-6 4Z', down:'M5 9l7 7 7-7',
  home:'M3 10L12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z',
  box:'M3 8h18l-2-5H5zM4 8v12h16V8m-10 4h4',
  book:'M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5Q16 3 12 6v15',
@@ -63,23 +65,31 @@ const menu=[['home','Ana sayfa','home'],['box','Kelime kutum','box'],['stats','�
 let page='home',type=-1,filter='all',query='',session,lines=[],reader,plotIndex=0,chosen=[],exercise,role,game,mode='sentence',reverse=false,analysisIndex=0,showTr=false;
 const sub=(title,desc,side='')=>`<div class="between sub"><div><h2>${title}</h2><p>${desc}</p></div>${side}</div>`;
 const empty=t=>`<div class="panel center">${t}</div>`, tags=a=>a.map(c=>btn('detail',esc(c.en),'chip',c.id)).join('');
+const brand=()=>link('home','<img src="mark.svg" alt="">Lunio','logo');
+function closeMenus(){document.querySelectorAll('header details').forEach(e=>e.open=false)}
+document.addEventListener('click',e=>{document.querySelectorAll('header details').forEach(d=>{if(!d.contains(e.target))d.open=false})});
 function chromeUI(){
  const meta=menu.find(x=>x[0]===page)||menu[1];
- let nav=menu.map(([id,t,k],i)=>(i===3?'<small>ÖĞREN</small>':i===7?'<small>PRATİK</small>':'')+link(id,ic(k,21)+t+(id==='box'?'<em>'+db.cards.length+'</em>':''),id===meta[0]?'active':'')).join('');
- $('#rail').innerHTML=link('home','<img src="fox.svg" alt="">Lunio','logo')+'<nav>'+nav+'</nav>';
- $('header').innerHTML=`<div class="row"><button class="hamb" data-a="menu" aria-label="Menü">${ic('menu')}</button><h1>${page==='home'?'Selam, '+esc(db.name)+'! <span class="wave">👋</span>':page==='cards'?'Kart çalışması':meta[1]}</h1></div><div class="row actions">${link('stats',ic('fire')+' '+streak()+' <span>gün</span>','flame counter')}${link('stats',ic('bolt',18)+' '+Object.values(db.days).reduce((s,a)=>s+a.xp,0)+' XP','xp counter')}${btn('remind',ic('bell',22),'bell '+(daily().length?'dot':''),'','Hatırlatmalar')}${btn('go',esc(db.name[0].toUpperCase()),'avatar','settings','Profil ve ayarlar')}</div>`;
+ const nav=(id,t,k)=>link(id,(k?ic(k,19):'')+t,id===meta[0]?'active':'');
+ const group=(title,ids)=>`<details class="${ids.includes(page)?'current':''}"><summary>${title}${ic('down',15)}</summary><div>${ids.map(id=>nav(...menu.find(r=>r[0]===id))).join('')}</div></details>`;
+ $('#rail').innerHTML='<div class="between">'+brand()+icon('menu','x','','Menüyü kapat')+'</div><nav>'+menu.map(([id,t,k])=>nav(id,t,k)).join('')+'</nav>';
+ $('header').innerHTML=`<div class="top"><div class="row"><button class="hamb" data-a="menu" aria-label="Menü">${ic('menu')}</button>${brand()}</div><nav>${nav('home','Ana sayfa')}${nav('box','Kelime kutum')}${group('Kütüphane',['story','read','dialog','music'])}${group('Pratik',['analysis','translate','role','game'])}${nav('stats','İlerlemem')}</nav><div class="row actions">${btn('go',ic('fire',20)+streak()+' gün','flame counter','stats','Çalışma serim')}${btn('remind',ic('bell',22),'bell '+(daily().length?'dot':''),'','Hatırlatmalar')}${btn('go',esc(db.name[0].toLocaleUpperCase('tr')),'avatar','settings','Profil ve ayarlar')}</div></div>`;
+ $('#pageTitle').innerHTML=page==='home'?'':`<div class="between"><h1>${page==='cards'?'Kart çalışması':meta[1]}</h1><span>${Object.values(db.days).reduce((s,a)=>s+a.xp,0)} XP</span></div>`;
 }
+
 function week(){
  const days=['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'],start=-(new Date().getDay()+6)%7;
  return `<div class="between"><h3>Bu hafta</h3>${icon('go','chart','stats','İlerlememi gör')}</div><div class="week">${Array.from({length:7},(_,i)=>{let d=day(start+i),s=stats(d);return `<div class="${d===day()?'now':''}"><span>${days[(i+1)%7]}</span><b class="${s.xp?'done':''}" title="${s.xp} XP">${s.xp?ic('check',17):new Date(d*86400000).getUTCDate()}</b></div>`}).join('')}</div><p>${stats().xp?'Bugün '+stats().xp+' XP kazandın.':'İlk çalışmanla serini başlat.'}</p>`
 }
 function home(){
- const n=daily().length, progress=stats().ids.length, features=[['story','book','Hikâyeler','Kelimelerinle oku'],['dialog','talk','Diyaloglar','Günlük konuşmalar'],['music','music','Şarkılar','Satır satır öğren'],['game','game','Oyunlar','Oynayarak pekiştir']];
- view.innerHTML=`<section class="hero"><div class="over">${ic('target',19)} Günlük tekrar</div><h2>${n?n+' kart seni bekliyor':'Bugünü tamamladın!'}</h2><div class="progress"><div><i style="width:${Math.min(progress/db.goal*100,100)}%"></i></div><b>${progress} / ${db.goal} kart</b></div>${btn('start',ic('play',16)+(n?'Çalışmaya başla':'Ekstra çalış'),'primary start')}</section>
- <div class="between explore"><h2>Keşfet</h2>${btn('add',ic('plus',18)+'Kelime ekle','add')}</div>
- <div class="features">${features.map(([id,img,t,sub])=>link(id,`<img src="${img}.webp" alt=""><div><h3>${t}</h3><span>${sub}</span></div>`,'feature')).join('')}</div>
- <div class="duo"><div class="panel"><div class="between"><h3>Son eklenenler</h3>${link('box','Tümünü gör','text')}</div>${db.cards.slice().sort((a,b)=>(b.id>=1000?b.id:0)-(a.id>=1000?a.id:0)).slice(0,3).map(c=>`<div class="recent">${icon('pron','sound',c.id,'Dinle')}${btn('detail','<b>'+esc(c.en)+'</b><span>'+esc(c.tr)+'</span>','',c.id)}</div>`).join('')||'<p>İlk kartını ekle.</p>'}</div><div class="panel">${week()}</div></div>`;
+ const n=daily().length, progress=stats().ids.length, features=[['story','train','Hikâyeler','6 uzun hikâye'],['read','coast','Okuma',readings.length+' metin'],['dialog','cafe','Diyaloglar',dialogs.length+' sahne'],['music','vinyl','Şarkılar',songs.length+' şarkı']];
+ const date=new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'});
+ view.innerHTML=`<section class="hero"><div class="over">${ic('calendar',17)}${date}</div><h1>Merhaba, ${esc(db.name)}<span>.</span></h1><p>${n?'Bugün seni <b>'+n+' kart</b> bekliyor.':'Bugünkü tekrarlarını tamamladın.'}</p><div class="heroactions">${btn('start',ic('play',15)+(n?'Çalışmaya başla':'Ekstra çalış'),'primary start')}${btn('add',ic('plus',19)+'Kelime ekle','add')}</div></section>
+ <div class="between explore"><h2>Keşfet</h2>${link('game',ic('game',20)+'Oyunlar','text')}</div>
+ <div class="features">${features.map(([id,img,t,sub])=>link(id,`<div class="cover"><img src="${img}.webp" alt=""></div><div class="caption"><h3>${t}</h3><span>${sub}</span></div>`,'feature')).join('')}</div>
+ <div class="duo homepanels"><div class="panel"><div class="between"><h3>Kelime kutum</h3>${link('box','Tümünü gör','text')}</div>${db.cards.slice().sort((a,b)=>(b.id>=1000?b.id:0)-(a.id>=1000?a.id:0)).slice(0,4).map(c=>`<div class="recent">${icon('pron','sound',c.id,'Dinle')}${btn('detail','<b>'+esc(c.en)+'</b><span>'+esc(c.tr)+'</span>','',c.id)}<small>${statusOf(c)}</small></div>`).join('')||'<p>İlk kartını ekle.</p>'}</div><div class="panel">${week()}<div class="between goal"><b>Günlük hedef</b><span>${progress} / ${db.goal} kart</span></div><progress max="${db.goal}" value="${Math.min(progress,db.goal)}"></progress></div></div>`;
 }
+
 function modal(title,body){dlg.innerHTML='<div class="between"><h2>'+title+'</h2>'+icon('close','x','','Kapat')+'</div>'+body;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
 function edit(c={}){
  modal(c.id!=null?'Kartı düzenle':'Yeni kart',`<form id="edit" data-id="${c.id??''}"><label>Kategori<select name="k">${types.map((t,i)=>`<option value="${i}" ${(c.k??Math.max(type,0))===i?'selected':''}>${t}</option>`).join('')}</select></label>${[['en','İngilizce'],['tr','Türkçe anlamı'],['ex','Örnek cümle (isteğe bağlı)'],['et','Örneğin çevirisi (isteğe bağlı)']].map(([k,t],i)=>`<label>${t}<textarea rows="${i===0?2:1}" name="${k}" maxlength="1200" ${i<2?'required':''}>${esc(c[k])}</textarea></label>`).join('')}<p id="err"></p><button class="primary">Kaydet</button></form>`);dlg.querySelector(c.en&&!c.tr?'[name=tr]':'[name=en]').focus()
@@ -112,7 +122,7 @@ function speak(text,i=-1,all=false){
  u.onerror=()=>{if(speechToken===token){el?.classList.remove('speaking');toast('Ses açılamadı. Cihazdaki İngilizce sesi kontrol et.')}};
  speechSynthesis.speak(u)
 }
-const findWord=w=>db.cards.find(c=>c.en.toLowerCase()===w.toLowerCase()),lookup=w=>findWord(w)?.tr||Object.hasOwn(vocab,w.toLowerCase())&&vocab[w.toLowerCase()]||'';
+const findWord=w=>db.cards.find(c=>c.en.toLowerCase()===w.toLowerCase()),lookup=w=>{const k=w.toLowerCase().replaceAll('’',"'");return findWord(w)?.tr||(Object.hasOwn(vocab,k)?vocab[k]:'')};
 function tokens(en,i){
  return en.split(/([a-zA-Zé]+(?:['’\-][a-zA-Z]+)*)/g).map((s,j)=>!s?'':j%2?`<button class="word ${findWord(s)?'known':''}" data-a="word" data-id="${i}" data-word="${esc(s)}">${esc(s)}</button>`:esc(s)).join('')
 }
@@ -125,51 +135,93 @@ function annotated(o,label,foot=''){
  return `<div class="panel reader"><small>${esc(label)}</small><h2>${esc(o.name)}</h2>${lessonControls()}<p class="hint">Kelimeye dokunarak anlamını gör. ${ic('globe',15)} ile satırı çevir, + ile kutuna al.</p>${lines.map((l,i)=>line(l,i,o.a?(i%2?o.b:o.a):'')).join('')}${foot}</div>`
 }
 function picker(){
- modal('Hikâye kartların',`<p>En fazla 3 kart seç. Boşlukları tekrar sıranla dolduracağım.</p><form id="choose"><button class="primary">Hikâyeyi kur</button>${priority().map(c=>`<label class="choose"><input type="checkbox" value="${c.id}" ${chosen.includes(c.id)?'checked':''}>${esc(c.en)}</label>`).join('')}</form>`)
+ modal('Hikâye kartların',`<p>En fazla 3 kart seç. Metinde karşılığı olanlara öncelik verilir. Diğer kartlar bölüm aralarında sorulur.</p><form id="choose"><button class="primary">Hikâyeyi kur</button>${priority().map(c=>`<label class="choose"><input type="checkbox" value="${c.id}" ${chosen.includes(c.id)?'checked':''}>${esc(c.en)}</label>`).join('')}</form>`)
 }
 function storyCards(){let items=chosen.map(card).filter(Boolean);return [...new Set([...items,...priority()])].slice(0,3)}
+let topic='',bookSearch='',openVolume;
+const collection=()=>({read:readings,dialog:dialogs,music:songs,role:dialogs}[page]);
+const countWords=o=>o.lines.map(x=>x[0]).join(' ').split(/\s+/).length;
+const inText=(o,c)=>(' '+norm(o.lines.map(l=>l[0]).join(' '))+' ').includes(' '+norm(c.en)+' ');
+const toStudy=()=>[...new Set([...chosen.map(card).filter(Boolean),...priority()])];
+const scoreFor=(o,targets)=>targets.reduce((v,c,i)=>v+(inText(o,c)?targets.length-i:0),0);
+function recommend(){
+ let t=chosen.length?chosen.map(card).filter(Boolean):priority().filter(c=>seen(c)||c.id>=1000).slice(0,12);
+ let scores=libraryStories.map(o=>scoreFor(o,t));return scores.indexOf(Math.max(...scores))
+}
+// Use matching language in place of equivalent wording, with the corresponding Turkish sentence.
+const variations=[
+ [0,'I nearly missed the turn.','I barely made the turn.','Virajı zar zor döndüm.','barely'],
+ [0,'I knew the number by heart.','I didn’t have to look up the number.','Numarayı arayıp bulmama gerek yoktu.','look up'],
+ [0,'I waved her in.','I couldn’t turn down a request like that, so I waved her in.','Böyle bir ricayı geri çeviremedim ve elimle onu içeri buyur ettim.','turn down'],
+ [1,'Everybody watched him.','Everybody was trying to figure out his next move.','Herkes onun bir sonraki hamlesini çözmeye çalışıyordu.','figure out'],
+ [1,'Three voices were shouting at once.','She could barely hear the game over the shouting.','Bağırışların arasında oyunun sesini zar zor duyabiliyordu.','barely'],
+ [1,'“Nobody move,” Ece said.','“Calm down and stay where you are,” Ece said.','“Sakin olun ve yerinizden ayrılmayın,” dedi Ece.','calm down'],
+ [2,'She answered cautiously, as if the phone might be hot.','Apparently, she was just as nervous as I was.','Görünüşe göre o da en az benim kadar gergindi.','apparently'],
+ [2,'I called her from the pavement outside the restaurant.','Somehow I found the courage to call her from the pavement outside the restaurant.','Bir şekilde lokantanın önündeki kaldırımdan onu arama cesaretini buldum.','somehow'],
+ [3,'I thought he was making fun of me.','I assumed he was making fun of me.','Benimle dalga geçtiğini varsaydım.','assume'],
+ [3,'There was no shirt.','Apparently, my shirt was missing.','Görünüşe göre gömleğim kayıptı.','apparently'],
+ [3,'At first I was afraid to speak.','At first I could barely speak.','Başta zar zor konuşabiliyordum.','barely'],
+ [3,'By the end of the evening I was telling jokes.','Eventually, I even began to tell jokes.','Sonunda şakalar yapmaya bile başladım.','eventually'],
+ [4,'Nothing had changed.','Despite all her efforts, nothing had changed.','Tüm çabalarına rağmen hiçbir şey değişmemişti.','despite'],
+ [4,'She knew the drawing before she knew why.','It took her a moment to figure out why the drawing seemed so familiar.','Çizimin neden bu kadar tanıdık geldiğini anlaması biraz zaman aldı.','figure out'],
+ [5,'I thought he was making fun of me.','I tried to figure out whether he was making fun of me.','Benimle dalga geçip geçmediğini anlamaya çalıştım.','whether'],
+ [5,'The stamp was thirty years old.','Apparently, somebody had posted it thirty years ago.','Görünüşe göre biri mektubu otuz yıl önce postalamıştı.','apparently']
+];
 function buildStory(){
- if(!chosen.length&&plotIndex%2===0){
- const sorted=priority(),rank=id=>sorted.findIndex(c=>c.id===id);
- const options=chapters.map(([name,tag,steps])=>{
- const selected=steps.map(group=>group.filter(([id])=>id===null||card(id)&&card(id).en===seeds[Math.floor(id/100)][id%100][0]).sort((a,b)=>rank(a[0])-rank(b[0]))[0]);
- if(selected.includes(undefined))return null;
- const cards=selected.slice(0,3).map(r=>r[0]);
- return {name,tag,cards,lines:selected.map(([id,e,t])=>[e,t,id]),score:cards.reduce((v,id)=>v+weight(card(id)),0)}
- }).filter(Boolean).sort((a,b)=>b.score-a.score);
- let o=options[(plotIndex/2)%options.length];
- if(o&&(!focus().some(c=>c.id>=1000||due(c))||focus().some(c=>o.cards.includes(c.id)&&due(c))&& !focus().some(c=>c.id>=1000)))return o
- }
- let [name,tag,raw]=plots[Math.floor(plotIndex/2)%plots.length],a=storyCards(),i=0;
- const hints=[['The note read','Notta şöyle yazıyordu'],['Someone had written','Birisi şunu yazmıştı'],['The final words were','Son sözler şunlardı']];
- let rows=[];
- for(let [en,tr] of pairs(raw)){
- if(en!=='@'){rows.push([en,tr]);continue}
- let c=a[i];if(!c)continue;
- let e=c.ex||c.en,t=c.ex&&c.et?c.et:c.tr;
- if(c.ex&&!c.et){e=c.en;t=c.tr}
- rows.push([hints[i][0]+' “'+e+'”',hints[i][1]+' “'+t+'”',c.id]);i++}
- return {name,tag,lines:rows,cards:a.map(c=>c.id)}
+ let base=libraryStories[plotIndex%libraryStories.length],rows=base.lines.map(l=>l.slice());
+ let targets=toStudy().filter(c=>chosen.includes(c.id)||seen(c)||c.id>=1000).slice(0,12);
+ variations.filter(v=>v[0]===plotIndex&&targets.some(c=>c.en.toLowerCase()===v[4])).forEach(([,source,en,tr])=>{let i=rows.findIndex(l=>l[0]===source);if(i>=0)rows[i]=[en,tr]});
+ let matches=toStudy().filter(c=>inText({lines:rows},c));
+ let ids=Array.from(new Set([...chosen.map(card).filter(Boolean),...priority().filter(c=>due(c)||c.id>=1000).slice(0,2),...matches,...priority()])).slice(0,3).map(c=>c.id);
+ return {name:base.name,tag:base.genre+' · '+base.level,lines:rows,cards:ids}
+}
+function quiz(o){
+ return o?.q?'<div class="finish"><small>OKUDUĞUNU ANLAMA</small><h3>'+esc(o.q)+'</h3>'+shuffle(o.opts).map(o2=>btn('answer',esc(o2),'option',o.opts.indexOf(o2))).join('')+'</div>':''
+}
+const fileKey=o=>'vol-'+o.name;
+function libBody(o,k,base){
+ let song=k==='music', storyMode=k==='story',pages=base?.blocks, label=song?[o.credit,o.scope].join(' · '):o.tag+' · '+countWords(o)+' kelime';
+ let limits=pages?pages.map(b=>b.length):Array.from({length:Math.ceil(o.lines.length/(song?4:3))},()=>song?4:3);
+ let pos=0,review=storyMode?o.cards.map(card).filter(Boolean):[];
+ lines=o.lines;openVolume=o;
+ let marker=Number(db.marks?.[fileKey(o)])||0;
+ let list=limits.map((len,j)=>{
+  let first=pos,body=lines.slice(pos,pos+len).map(([en,tr],z)=>{
+   let i=first+z;
+   return `<div class="verse" id="line${i}"><div class="english">${tokens(en,i)}</div><div class="tools">${song?'':icon('listen','sound',i,'Cümleyi dinle')}${icon('tr','globe',i,'Çeviriyi göster')}${icon('addline','plus',i,'Kutuma ekle')}${song?'':icon('markline','bookmark',i,'Buraya ayraç koy')}</div><div class="turkish" ${showTr?'':'hidden'}>${esc(tr)}</div></div>`
+  }).join('');pos+=len;
+  let ci=review.findIndex((c,r)=>Math.floor((r+1)*limits.length/(review.length+1))===j),c=review[ci];
+  return '<section class="passage">'+body+(song?btn('lyrics','Bu bölümü çevir','text',first):'')+'</section>'+(c?`<details class="recall"><summary>${ic('cards',17)} Hatırlıyor musun? <b>${esc(c.en)}</b>${ic('down',16)}</summary><p>${esc(c.tr)}</p>${c.ex?'<p>'+esc(c.ex)+'</p>':''}${btn('detail','Kartı aç','text',c.id)}</details>`:'')
+ }).join('');
+ const resume=(!song&&marker&&marker<=lines.length)?btn('jump',ic('bookmark',16)+'Ayraçtan devam','soft',marker-1):'';
+ return `<div class="panel reader volume ${song?'lyric':''}"><small>${esc(label)}</small><h2>${esc(o.name)}</h2>${base?.trTitle?'<p>'+esc(base.trTitle)+'</p>':''}<div class="booktools">${song?btn('alltr',ic('globe')+(showTr?'Çeviriyi gizle':'Çeviriyi aç'),'soft'):lessonControls()}${resume}</div><p class="hint">Kelimeye dokunarak anlamını gör. ${ic('globe',15)} ile satırı çevir, + ile kutuna al.</p>${list}${quiz(base||o)}<div class="row wrap finish">${storyMode?btn('storyquiz','Kartları çalış','primary')+btn('newstory','Sıradaki hikâye','soft'):btn('back','Listeye dön','soft')+btn('open','Sıradaki','primary',(collection().indexOf(o)+1)%collection().length)}</div></div>`
 }
 function story(){
- let o=reader||buildStory(),a=o.cards.map(card).filter(Boolean);
- if(!reader&&!a.length){view.innerHTML=empty('Önce kutuna bir kart ekle. '+btn('add','Kart ekle','soft'));return}
- view.innerHTML=`<div class="storygrid"><div>${annotated(o,o.tag,`<div class="row wrap finish">${btn('storyquiz','Bu kartları çalış','primary')}${reader?btn('newstory','Yeni hikâye','soft'):btn('saveStory','Hikâyeyi sakla','soft')}</div>`)}</div><div class="side"><div class="panel"><h3>Hikâye atölyesi</h3><p>${reader?'Kayıtlı hikâye':'Tekrar sırandan seçilen kartlar'}</p><div class="row wrap">${tags(a)}</div>${reader?'':`<div class="stack">${btn('choose','Kartları seç','soft')}${btn('newstory',ic('star')+'Yeni hikâye','primary')}</div>`}<p>Bir kalıba dokunarak anlamını açabilirsin.</p></div><div class="panel"><h3>Sakladıklarım</h3>${db.saved.map((o,i)=>'<div class="between">'+btn('openStory',esc(o.name),'text',i)+icon('delStory','trash',i,'Kaldır')+'</div>').join('')||'<p>Beğendiğin hikâyeleri burada sakla.</p>'}</div></div></div>`;
- lines.forEach(([en,tr,id],i)=>{if(Number.isInteger(id)&&card(id))$('#line'+i+' .english').insertAdjacentHTML('afterend',btn('detail',esc(card(id).en),'chip inline',id))})
+ setSection(reader?undefined:plotIndex);
+ let o=reader||buildStory(),base=libraryStories.find(t=>t.name===o.name),a=o.cards.map(card).filter(Boolean);
+ let options=libraryStories.map((t,i)=>btn('volume','<b>'+esc(t.name)+'</b><span>'+t.genre+' · '+t.level+' · '+countWords(t)+' kelime</span>',o.name===t.name?'selected':'',i)).join('');
+ let shelf=`<div class="panel"><h3>Hikâye seç</h3><div class="booklist">${options}</div></div>`;
+ view.innerHTML=`<div class="storygrid"><div>${libBody(o,'story',base)}</div><div class="side"><details class="toc" ${innerWidth>900?'open':''}><summary>Hikâye seç · 6 eser ${ic('down')}</summary>${shelf}</details><div class="panel"><h3>Tekrar kartların</h3><p>Okurken bu kartları yeniden göreceksin.</p><div class="row wrap">${tags(a)}</div><div class="stack">${btn('choose','Kartları seç','soft')}${reader?'':btn('saveStory','Hikâyeyi sakla','text')}</div></div>${db.saved.length?'<div class="panel"><h3>Sakladıklarım</h3>'+db.saved.map((o,i)=>'<div class="between">'+btn('openStory',esc(o.name),'text',i)+icon('delStory','trash',i,'Kaldır')+'</div>').join('')+'</div>':''}</div></div>`
 }
-const collection=()=>({read:readings,dialog:dialogs,music:songs,role:dialogs}[page]);
 function shelves(){
- const list=collection(),isRole=page==='role';
- const targets=priority().filter(seen).slice(0,20);
- const score=o=>targets.filter(c=>o.lines.some(([s])=>(' '+norm(s)+' ').includes(' '+norm(c.en)+' '))).length;
- const sorted=[...list].sort((a,b)=>score(b)-score(a));
+ setSection(reader?collection().indexOf(reader):undefined);
+ let list=collection(),isRole=page==='role';
  if(reader){
- const next=btn('open','Sıradaki','soft',(list.indexOf(reader)+1)%list.length);
- view.innerHTML='<div class="narrow wide"><div class="between">'+btn('back','Listeye dön','text')+next+'</div>'+annotated(reader,reader.tag||[reader.a,reader.b].filter(Boolean).join(' · ')||'Özgün kısa şarkı sözleri',reader.q?'<div class="finish"><h3>'+reader.q+'</h3>'+shuffle(reader.opts).map(o=>btn('answer',o,'option',reader.opts.indexOf(o))).join('')+'</div>':reader.a?btn('act','Bu diyaloğu oyna','primary',dialogs.indexOf(reader)):btn('lyrics','Satırları çevir','primary'))+'</div>';return
+ view.innerHTML='<div class="narrow wide"><div class="between">'+btn('back','Listeye dön','text')+btn('open','Sıradaki','soft',(list.indexOf(reader)+1)%list.length)+'</div>'+(reader.a?annotated(reader,[reader.a,reader.b].join(' · '),btn('act','Bu diyaloğu oyna','primary',dialogs.indexOf(reader))):libBody(reader,page))+'</div>';return
  }
- const desc={read:'Bir yazı seç, kelimeleri incele ve sondaki soruyu çöz.',dialog:'İki tarafı da dinle, sonra konuşmaya katıl.',music:'50 özgün kısa şarkı sözü · Satırları dinle, çevir ve kaydet.',role:'Bir sahne seç, rolünü al ve İngilizce cevap yaz.'}[page];
- view.innerHTML=sub('',desc)+(isRole?btn('personalRole',ic('star')+'Kutumla konuşma pratiği','primary'):'')+'<div class="shelves">'+sorted.map(o=>btn(isRole?'act':'open',`<div class="badge">${ic(page==='read'?'book':page==='music'?'note':isRole?'mic':'chat',23)}</div><div><h3>${esc(o.name)}</h3><span>${o.tag||[o.a,o.b].filter(Boolean).join(' · ')||'4 satır'}</span>${score(o)?'<small class="green">'+score(o)+' tanıdık kart</small>':''}</div>`,'shelf',list.indexOf(o))).join('')+'</div>'
+ let music=page==='music',book=music||page==='read';
+ const desc={read:readings.length+' yazı · Seviyeni seç, metni oku ve sondaki soruyu çöz.',dialog:'İki tarafı da dinle, sonra konuşmaya katıl.',music:songs.length+' klasik şarkı · İngilizce sözler ve satır satır Türkçe çeviri.',role:'Bir sahne seç, rolünü al ve İngilizce cevap yaz.'}[page];
+ const options=music?[...new Set(list.map(o=>o.genre))]:['A2','B1','B2'];
+ view.innerHTML=sub('',desc)+(isRole?btn('personalRole',ic('star')+'Kutumla konuşma pratiği','primary'):'')+(book?`<div class="row wrap librarysearch"><input type="search" id="libSearch" aria-label="Ara" placeholder="${music?'Şarkı veya söz yazarı ara':'Başlık veya konu ara'}" value="${esc(bookSearch)}"><select id="topic" aria-label="Filtre"><option value="">${music?'Tüm türler':'Tüm seviyeler'}</option>${options.map(t=>'<option '+(topic===t?'selected':'')+'>'+esc(t)+'</option>').join('')}</select></div>`:'')+'<div id="volumes" class="shelves '+(music?'playlist':'')+'"></div>';listBooks()
 }
+function listBooks(){
+ const list=collection(),music=page==='music',isRole=page==='role';
+ const targets=priority().filter(seen).slice(0,20),score=o=>targets.filter(c=>inText(o,c)).length;
+ let filtered=list.filter(o=>(!topic||(music?o.genre===topic:o.tag.endsWith(topic)))&&norm([o.name,o.genre,o.tag,o.credit,o.a,o.b].join(' ')).includes(norm(bookSearch)));
+ const sorted=filtered.map(o=>[o,score(o)]).sort((a,b)=>b[1]-a[1]);
+ $('#volumes').innerHTML=sorted.map(([o,n])=>btn(isRole?'act':'open',`<div class="badge">${ic(page==='read'?'book':music?'note':isRole?'mic':'chat',21)}</div><div><h3>${esc(o.name)}</h3><span>${esc(music?o.credit:o.tag?o.tag+' · '+countWords(o)+' kelime':[o.a,o.b].join(' · '))}</span>${n?'<small class="green">'+n+' tanıdık kart</small>':''}</div>`,'shelf',list.indexOf(o))).join('')||empty('Bu aramada sonuç bulunamadı.')
+}
+
 function analyze(){
  let arr=analyses[analysisIndex],order=[...arr].sort((a,b)=>a[3]-b[3]),en=arr.map(r=>r[0]).join(' '),tr=order.map(r=>r[1]).join(' ')+'.';
  lines=[[en,tr]];view.innerHTML=`<div class="narrow wide"><div class="between"><span>Örnek ${analysisIndex+1} / ${analyses.length}</span>${btn('nextAnalysis','Sıradaki cümle','soft')}</div><div class="panel"><h3>Önce anlam gruplarını bul</h3><p>Her renkli parçayı aç. Ana fiili ve ona bağlanan yan cümleleri incele.</p><div class="chunks">${arr.map(([s],i)=>btn('chunk',s,'tone'+i,i)).join('')}</div><div id="explain">Bir parça seç.</div><div class="row wrap">${icon('listen','sound',0,'Dinle')}${btn('addline','Kutuma ekle','soft',0)}</div></div><div class="panel"><h3>Türkçe sırayı kur</h3><p>Parçaları doğal bir Türkçe cümle oluşturacak sırada seç.</p><div id="order" class="row wrap">${shuffle(arr).map(r=>btn('order',r[1],'tone'+arr.indexOf(r),r[3])).join('')}</div><blockquote id="built"></blockquote><div class="row wrap">${btn('resetA','Baştan kur','soft')}${btn('revealA','Çözümü göster','text')}</div></div></div>`
@@ -254,9 +306,23 @@ function valid(data){
  let str=x=>typeof x==='string'&&x.length<=4000,num=x=>Number.isSafeInteger(x)&&x>=0;
  return str(data.name)&&data.name.trim()&&num(data.goal)&&data.goal>0&&data.goal<=100&&[.65,.75,.9,1,1.2].includes(data.speed)&&num(data.next)&&Array.isArray(data.cards)&&new Set(data.cards.map(c=>c.id)).size===data.cards.length&&data.cards.every(c=>[c.id,c.k,c.due,c.hits,c.miss,c.last,c.stage].every(num)&&c.k<4&&c.id<data.next&&c.stage<=7&&[c.en,c.tr,c.ex,c.et].every(str))&&Array.isArray(data.saved)&&data.saved.every(o=>str(o.name)&&str(o.tag)&&Array.isArray(o.cards)&&o.cards.every(num)&&Array.isArray(o.lines)&&o.lines.every(l=>Array.isArray(l)&&str(l[0])&&str(l[1])))&&data.days&&Object.values(data.days).every(d=>num(d.xp)&&Array.isArray(d.ids)&&d.ids.every(num))
 }
+const sections={story:'hikayeler',read:'okuma',music:'sarkilar',dialog:'diyaloglar'};
+function route(){
+ const [section,number]=location.hash.slice(1).split('/');
+ let k=Object.keys(sections).find(k=>sections[k]===section);
+ if(!k)return go('home');
+ let n=Number(number)-1;
+ if(k==='story')plotIndex=Number.isInteger(n)&&libraryStories[n]?n:recommend();
+ go(k);
+ if(k!=='story'&&Number.isInteger(n)&&collection()[n]){reader=collection()[n];shelves()}
+}
+function setSection(n){
+ let hash=sections[page]?'#'+sections[page]+(Number.isInteger(n)&&n>=0?'/'+(n+1):''):'';
+ if(location.hash!==hash)history.replaceState(null,'',location.pathname+location.search+hash)
+}
 function go(id){
  stop();dlg.close();document.body.classList.remove('menu');$('#tip').hidden=true;
- page=id;role=reader=game=exercise=null;showTr=false;if(page==='box'){filter='all';type=-1;query=''}render();window.scrollTo(0,0)
+ bookSearch='';topic='';page=id;setSection();role=reader=game=exercise=null;showTr=false;if(page==='box'){filter='all';type=-1;query=''}render();window.scrollTo(0,0)
 }
 function render(){chromeUI();({home,box,cards,story,read:shelves,dialog:shelves,music:shelves,role:act,game:games,stats:statsPage,settings,translate,analysis:analyze})[page]()}
 function addFrom(item){
@@ -269,9 +335,9 @@ document.addEventListener('submit',e=>{
  let id=f.dataset.id,c=findWord(o.en);if(!o.en||!o.tr)return $('#err').textContent='İki alanı da doldur.';
  if(c&&String(c.id)!==id)return $('#err').textContent='Bu kart zaten kutunda.';
  o.k=+o.k;if(id===''){db.cards.unshift({...o,id:db.next++,hits:0,miss:0,stage:0,last:0,due:day()})}else Object.assign(card(id),o);
- save();dlg.close();if(page==='box'){type=-1;query='';filter='all'}if(['home','box','story','stats'].includes(page))render();else chromeUI();toast('Kart kutuna kaydedildi.')
+ save();dlg.close();if(page==='box'){type=-1;query='';filter='all'}if(['home','box','stats'].includes(page))render();else chromeUI();toast('Kart kutuna kaydedildi.')
  }else if(f.id==='profile'){if(!o.name)return toast('Adını yaz.');db.name=o.name;db.goal=+o.goal;db.speed=+o.speed;save();toast('Ayarlar kaydedildi.');render()}
- else if(f.id==='choose'){let a=[...f.querySelectorAll(':checked')];if(a.length>3){f.querySelector('.primary').textContent='En fazla 3 kart seç';return}chosen=a.map(e=>+e.value);dlg.close();stop();story()}
+ else if(f.id==='choose'){let a=[...f.querySelectorAll(':checked')];if(a.length>3){f.querySelector('.primary').textContent='En fazla 3 kart seç';return}chosen=a.map(e=>+e.value);dlg.close();stop();reader=null;plotIndex=recommend();story();scrollTo(0,0)}
  else if(f.id==='translate'){
  if(!o.response)return;const expected=lines.map(r=>r[reverse?0:1]).join(' '),result=compare(o.response,expected);
  if(result.ok&&!exercise.done){exercise.done=true;let c=card(exercise.id);if(c)rate(c,2);else award(8)}
@@ -280,19 +346,19 @@ document.addEventListener('submit',e=>{
  if(!o.response)return;const i=role.step,r=compare(o.response,role.o.lines[i][0]);role.log[i]={...r,raw:o.response};role.step+=2;if(role.cards&&r.ok)rate(role.cards[(i-1)/2],2);else award(r.ok?6:1);act()
  }
 });
-document.addEventListener('input',e=>{if(e.target.id==='search'){query=e.target.value;results()}});
+document.addEventListener('input',e=>{if(e.target.id==='libSearch'){bookSearch=e.target.value;listBooks()}if(e.target.id==='search'){query=e.target.value;results()}});
 document.addEventListener('change',async e=>{
- if(e.target.id==='filter'){filter=e.target.value;results()}
+ if(e.target.id==='topic'){topic=e.target.value;listBooks()}if(e.target.id==='filter'){filter=e.target.value;results()}
  if(e.target.id==='file'&&e.target.files[0]){try{let obj=JSON.parse(await e.target.files[0].text());if(!valid(obj))throw Error();pending=obj;modal('Yedeği yükle','<p>Bu tarayıcıdaki kayıtlar yedekteki '+obj.cards.length+' kart ve ilerleme ile değişecek.</p>'+btn('confirmRestore','Yedeği kullan','primary'))}catch{toast('Geçerli bir Lunio yedeği seç.')}e.target.value=''}
 });
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape')document.body.classList.remove('menu');
+ if(e.key==='Escape'){document.body.classList.remove('menu');closeMenus()}
  if(dlg.open||page!=='cards'||!session.q.length||e.repeat)return;
  if(e.code==='Space'){e.preventDefault();session.flip=!session.flip;cards()}else if(session.flip&&['1','2','3'].includes(e.key))mark(+e.key-1)
 });
 document.addEventListener('mouseover',e=>{
  const w=e.target.closest('.word'),tip=$('#tip');if(!w){tip.hidden=true;return}
- let r=w.getBoundingClientRect();tip.textContent=lookup(w.dataset.word)||'Kart ekle';tip.hidden=false;
+ let r=w.getBoundingClientRect();tip.textContent=lookup(w.dataset.word)||'Cümle içinde gör';tip.hidden=false;
  tip.style.left=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,r.x+(r.width-tip.offsetWidth)/2))+'px';tip.style.top=(r.y>80?r.y-tip.offsetHeight-7:r.bottom+7)+'px'
 });
 window.addEventListener('scroll',()=>$('#tip').hidden=true,true);
@@ -301,7 +367,7 @@ document.addEventListener('click',e=>{
  $('#tip').hidden=true;let b=e.target.closest('[data-a]');if(!b)return;
  const {a,id}=b.dataset,i=+id,c=card(id);
  switch(a){
- case 'go':go(id);break;
+ case 'go':if(id==='story')plotIndex=recommend();go(id);break;
  case 'menu':document.body.classList.toggle('menu');break;
  case 'close':dlg.close();stop();break;
  case 'remind':{
@@ -332,15 +398,19 @@ document.addEventListener('click',e=>{
  case 'saveWord':addFrom(pending);break;
  case 'addline':addFrom({en:lines[i][0],tr:lines[i][1],k:3});break;
  case 'choose':picker();break;
- case 'newstory':reader=null;stop();let prev=buildStory().name;do{plotIndex=(plotIndex+1)%(plots.length*2)}while(buildStory().name===prev);showTr=false;story();scrollTo(0,0);break;
- case 'storyquiz':begin((reader||buildStory()).cards.map(card).filter(Boolean));break;
- case 'saveStory':db.saved.unshift(buildStory());save();story();toast('Hikâye saklandı.');break;
- case 'openStory':stop();reader=db.saved[i];story();scrollTo(0,0);break;
+ case 'newstory':reader=null;stop();plotIndex=(plotIndex+1)%libraryStories.length;showTr=false;story();scrollTo(0,0);break;
+ case 'volume':reader=null;stop();plotIndex=i;showTr=false;story();scrollTo(0,0);break;
+ case 'markline':if(!db.marks||typeof db.marks!=='object'||Array.isArray(db.marks))db.marks={};db.marks[fileKey(openVolume)]=i+1;save();toast('Ayracın kaydedildi.');{let old=$('.booktools [data-a="jump"]');if(old)old.dataset.id=i;else $('.booktools').insertAdjacentHTML('beforeend',btn('jump',ic('bookmark',16)+'Ayraçtan devam','soft',i))}break;
+ case 'jump':$('#line'+i)?.scrollIntoView({block:'center'});$('#line'+i)?.animate([{background:'#ffe294'},{background:'transparent'}],{duration:1700});break;
+ case 'storyquiz':begin(openVolume.cards.map(card).filter(Boolean));break;
+ case 'saveStory':if(!db.saved.some(o=>o.name===openVolume.name&&JSON.stringify(o.cards)===JSON.stringify(openVolume.cards)))db.saved.unshift(openVolume);save();story();toast('Hikâye saklandı.');break;
+ case 'openStory':stop();reader=db.saved[i];showTr=false;story();scrollTo(0,0);break;
  case 'delStory':if(reader===db.saved[i])reader=null;db.saved.splice(i,1);save();story();break;
- case 'back':go(page);break;
+ case 'back':stop();reader=null;showTr=false;shelves();scrollTo(0,0);break;
  case 'open':stop();reader=collection()[i];showTr=false;shelves();scrollTo(0,0);break;
+
  case 'answer':if(i===0){b.parentNode.innerHTML='<b class="green">Doğru! +8 XP</b>';award(8)}else{b.classList.add('wrong');b.disabled=true;toast('Metne tekrar göz at.')}break;
- case 'lyrics':{let src=reader.lines;mode='text';reverse=false;go('translate');newExercise(src);translate();break}
+ case 'lyrics':{let src=reader.lines.slice(i,i+4);mode='text';reverse=false;go('translate');newExercise(src);translate();break}
  case 'nextAnalysis':analysisIndex=(analysisIndex+1)%analyses.length;analyze();break;
  case 'resetA':analyze();break;
  case 'chunk':{let t=analyses[analysisIndex][i];$('#explain').innerHTML='<b>'+t[1]+'</b><p>'+t[2]+'</p>';break}
@@ -375,5 +445,5 @@ document.addEventListener('click',e=>{
  }
 });
 window.addEventListener('storage',e=>{if(e.key===key&&e.newValue){let n=JSON.parse(e.newValue);if(valid(n)){db=n;if(!dlg.open)go('home')}}});
-render();
-
+window.addEventListener('hashchange',route);
+route();
