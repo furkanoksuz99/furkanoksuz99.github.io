@@ -56,11 +56,29 @@ function rate(c,r){
 }
 const weight=c=>(due(c)?200:0)+(seen(c)?50:0)+(c.id>=1000?25:0)+Math.min(c.miss,10)*3+(seen(c)?Math.min(20,day()-c.last):0);
 const priority=()=>[...db.cards].sort((a,b)=>weight(b)-weight(a)||b.last-a.last);
-function daily(){
- let q=priority().filter(c=>c.due<=day()), old=q.filter(seen),newer=q.filter(c=>!seen(c));
- old.push(...newer.filter(c=>c.id>=1000));let mix=types.map((_,i)=>newer.filter(c=>c.id<1000&&c.k===i));
- while(mix.some(a=>a.length))for(let a of mix)if(a.length)old.push(a.shift());
- return old.slice(0,Math.max(db.cards.filter(due).length,db.goal-stats().ids.length))
+function dailyBatch(extra=false){
+ const stamp=day(),previous=db.cards.filter(c=>c.introduced===stamp);
+ const pending=previous.filter(c=>!seen(c));
+ const needed=Math.max(0,db.goal-previous.length);
+ if(!extra&&(pending.length||!needed))return pending;
+ const existing=new Set(db.cards.map(c=>c.en.trim().toLowerCase()));
+ const result=[],total=englishRows.length;
+ // Stride coprime with 1450 mixes topics. Move a full 100-card window every day.
+ for(let i=0;i<total&&result.length<(extra?db.goal:needed);i++){
+ const [,band,tr,en,k,ex='',et='']=englishRows[((stamp*100+i)*137)%total];
+ if(!existing.has(en.toLowerCase()))result.push({en,tr,k,ex,et,band,introduced:stamp,stage:0,due:stamp,hits:0,miss:0,last:0})
+ }
+ return result
+}
+function startDaily(){
+ let batch=dailyBatch();
+ if(!batch.length)batch=dailyBatch(true);
+ if(!batch.length){toast('Havuzdaki tüm kartlar kutunda. Tekrarlarını zilden açabilirsin.');return}
+ if(batch[0].id==null){
+ for(const c of batch)c.id=db.next++;
+ db.cards.unshift(...batch);save()
+ }
+ begin(batch)
 }
 const focus=(n=3)=>priority().slice(0,n);
 const menu=[['home','Ana sayfa','home'],['box','Kelime kutum','box'],['atlas','Kelime havuzu','cards'],['atlasDeck','Kart çalışması','cards'],['stats','İlerlemem','chart'],['story','Hikâyeler','book'],['read','Okuma','page'],['analysis','Cümle analizi','split'],['dialog','Diyaloglar','chat'],['translate','Çeviri pratiği','globe'],['role','Rol yapma','mic'],['music','Şarkılar','note'],['game','Oyunlar','game'],['friends','Arkadaşlar','friends'],['unit','Dersler','book'],['coursework','Kart çalışması','cards'],['settings','Ayarlar','settings']];
@@ -75,7 +93,7 @@ function chromeUI(){
  const initials=esc(db.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toLocaleUpperCase('tr'));
  const xp=Object.values(db.days).reduce((s,a)=>s+a.xp,0);
  $('#rail').innerHTML=`<div class="between brandline">${brand()}${icon('menu','x','','Menüyü kapat')}</div><nav aria-label="Bölümler">${group('','home','box','atlas','stats','friends','game')}${group('Kütüphane','story','read','dialog',...(en?['music']:[]))}${group('Pratik','analysis','translate','role')}</nav><div class="railend">${nav('settings')}<div class="userline">${btn('go','<span class="avatar">'+initials+'</span><span class="username">'+esc(db.name)+'<small>'+xp+' XP</small></span>','person','settings','Profil ve ayarlar')}${icon('logout','exit','','Çıkış yap')}</div></div>`;
- $('header').innerHTML=`<div class="top"><div class="row"><button id="mobileNotice" class="hamb" data-a="menu" aria-label="Menü">${ic('menu')}</button><span class="crumb">${page==='home'?'Ana sayfa':page==='cards'?'Kart çalışması':meta[1]}</span>${brand()}</div><div class="row actions">${courses.picker()}<span id="sync" role="status"></span>${btn('go',ic('fire',19)+streak()+' gün','flame counter','stats','Çalışma serim')}${btn('remind',ic('bell',21),'bell '+((en?daily().length:courses.dueList().length)?'dot':''),'','Hatırlatmalar')}${btn('go',initials,'avatar','settings','Hesabım')}</div></div>`;
+ $('header').innerHTML=`<div class="top"><div class="row"><button id="mobileNotice" class="hamb" data-a="menu" aria-label="Menü">${ic('menu')}</button><span class="crumb">${page==='home'?'Ana sayfa':page==='cards'?'Kart çalışması':meta[1]}</span>${brand()}</div><div class="row actions">${courses.picker()}<span id="sync" role="status"></span>${btn('go',ic('fire',19)+streak()+' gün','flame counter','stats','Çalışma serim')}${btn('remind',ic('bell',21),'bell '+((en?db.cards.some(due):courses.dueList().length)?'dot':''),'','Hatırlatmalar')}${btn('go',initials,'avatar','settings','Hesabım')}</div></div>`;
  $('#pageTitle').innerHTML=page==='home'?'':`<div class="between"><h1>${page==='cards'?'Kart çalışması':meta[1]}</h1></div>`;
  account.status();club.badge()
 }
@@ -83,10 +101,12 @@ function week(){
  const days=['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'],start=-(new Date().getDay()+6)%7;
  return `<div class="between"><h3>Bu hafta</h3>${icon('go','chart','stats','İlerlememi gör')}</div><div class="week">${Array.from({length:7},(_,i)=>{let d=day(start+i),s=stats(d);return `<div class="${d===day()?'now':''}"><span>${days[(i+1)%7]}</span><b class="${s.xp?'done':''}" title="${s.xp} XP">${s.xp?ic('check',17):new Date(d*86400000).getUTCDate()}</b></div>`}).join('')}</div><p>${stats().xp?'Bugün '+stats().xp+' XP kazandın.':'İlk çalışmanla serini başlat.'}</p>`
 }
-function home(){
- const n=daily().length, progress=stats().ids.length, features=[['story','train','Hikâyeler','6 uzun hikâye'],['read','coast','Okuma',readings.length+' metin'],['dialog','cafe','Diyaloglar',dialogs.length+' sahne'],['music','vinyl','Şarkılar',songs.length+' şarkı']];
+let homeDay;
+setInterval(()=>{if(db&&page==='home'&&courses.lang()==='en'&&day()!==homeDay)render()},30000);
+function home(){homeDay=day();
+ const n=dailyBatch().length, reminders=db.cards.filter(due).length, progress=db.cards.filter(c=>c.introduced===day()&&seen(c)).length, features=[['story','train','Hikâyeler','6 uzun hikâye'],['read','coast','Okuma',readings.length+' metin'],['dialog','cafe','Diyaloglar',dialogs.length+' sahne'],['music','vinyl','Şarkılar',songs.length+' şarkı']];
  const date=new Date().toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'});
- view.innerHTML=`<section class="hero"><div class="over">${ic('calendar',17)}${date}</div><h1>Merhaba, ${esc(db.name)}<span>.</span></h1><p>${n?'Bugün seni <b>'+n+' kart</b> bekliyor.':'Bugünkü tekrarlarını tamamladın.'}</p><div class="heroactions">${btn('start',ic('play',15)+(n?'Çalışmaya başla':'Ekstra çalış'),'primary start')}${btn('add',ic('plus',19)+'Kelime ekle','add')}</div></section>
+ view.innerHTML=`<section class="hero"><div class="over">${ic('calendar',17)}${date}</div><h1>Merhaba, ${esc(db.name)}<span>.</span></h1><p>${n?'Bugün seni <b>'+n+' yeni kart</b> bekliyor.':progress?'Bugünün yeni kartlarını tamamladın.':'Havuzdaki tüm kartlar kutunda.'}</p><div class="heroactions">${btn('start',ic('play',15)+(n?'Yeni kartlarla çalış':'Daha fazla yeni kart'),'primary start')}${reminders?btn('reviewDue','Hatırlatmalar · '+reminders,'add'):''}${btn('add',ic('plus',19)+'Kelime ekle','add')}</div></section>
  <div class="between explore"><h2>Keşfet</h2></div>
  <div class="features">${features.map(([id,img,t,sub])=>link(id,`<div class="cover"><img src="${img}.webp" alt=""></div><div class="caption"><h3>${t}</h3><span>${sub}</span></div>`,'feature')).join('')}</div>
  <div class="duo homepanels"><div class="panel"><div class="between"><h3>Kelime kutum</h3>${link('box','Tümünü gör','text')}</div>${db.cards.slice().sort((a,b)=>(b.id>=1000?b.id:0)-(a.id>=1000?a.id:0)).slice(0,4).map(c=>`<div class="recent">${icon('pron','sound',c.id,'Dinle')}${btn('detail','<b>'+esc(c.en)+'</b><span>'+esc(c.tr)+'</span>','',c.id)}<small>${statusOf(c)}</small></div>`).join('')||'<p>İlk kartını ekle.</p>'}</div><div class="panel">${week()}<div class="between goal"><b>Günlük hedef</b><span>${progress} / ${db.goal} kart</span></div><progress max="${db.goal}" value="${Math.min(progress,db.goal)}"></progress></div></div>`;
@@ -98,7 +118,7 @@ function edit(c={}){
 }
 function detail(c){if(!c)return;modal(types[c.k],`<div class="row"><h2>${esc(c.en)}</h2>${icon('pron','sound',c.id,'Dinle')}</div><p>${esc(c.tr)}</p>${c.ex?'<blockquote>'+esc(c.ex)+icon('example','sound',c.id,'Örneği dinle')+'<p>'+esc(c.et)+'</p></blockquote>':''}<p>${statusOf(c)} · ${c.hits} hatırlama · ${c.miss} tekrar</p><div class="row wrap">${btn('single','Çalış','primary',c.id)}${btn('edit','Düzenle','soft',c.id)}${icon('remove','trash',c.id,'Sil')}</div>`)}
 const statusOf=c=>!seen(c)?'Yeni':due(c)?'Bugün tekrar':dateFmt(c.due)+' tekrar';
-const filtered=()=>db.cards.filter(c=>(type===-1||type===c.k)&&({all:true,new:!seen(c),due:due(c),old:seen(c),custom:c.id>=1000}[filter])&&(c.en+' '+c.tr).toLocaleLowerCase('tr').includes(query.toLocaleLowerCase('tr')));
+const filtered=()=>db.cards.filter(c=>(type===-1||type===c.k)&&({all:true,new:!seen(c),due:due(c),old:seen(c),custom:c.id>=1000&&c.introduced==null}[filter])&&(c.en+' '+c.tr).toLocaleLowerCase('tr').includes(query.toLocaleLowerCase('tr')));
 function box(){
  view.innerHTML=`<div class="between wrap"><div class="row wrap">${['Tüm türler',...types].map((t,i)=>btn('type',t,'chip '+(type===i-1?'on':''),i-1)).join('')}</div>${btn('add',ic('plus')+'Kart ekle','primary')}</div><div class="panel"><div class="row wrap"><input id="search" placeholder="İngilizce veya Türkçe ara" value="${esc(query)}"><select id="filter">${Object.entries({all:'Tümü',new:'Yeni kartlar',due:'Hatırlatmalar',old:'Çalıştıklarım',custom:'Eklediklerim'}).map(([k,t])=>`<option value="${k}" ${filter===k?'selected':''}>${t}</option>`).join('')}</select>${btn('study',ic('cards')+'Kartlarla çalış','soft')}</div><div id="results"></div></div>`;results()
 }
@@ -110,7 +130,7 @@ function begin(a){
 function cards(){
  const s=session,c=card(s.q[0]);
  if(!c){view.innerHTML=empty(`<h2>Tur tamamlandı!</h2><p>${s.count} yanıt · ${s.retry} yeniden deneme</p><div class="row center wrap">${link('story','Hikâyede gör','primary')}${link('home','Ana sayfa','soft')}</div>`);return}
- view.innerHTML=`<div class="narrow"><div class="between">${link('box','Kutuma dön','text')}<b>${s.q.length} kart kaldı</b></div><section class="flash ${s.flip?'flipped':''}"><div class="between"><span class="tag">${types[c.k]}</span>${icon('pron','sound',c.id,'Dinle')}</div><button data-a="flip"><h2>${esc(c.en)}</h2>${s.flip?`<h3>${esc(c.tr)}</h3><p>${esc(c.ex)}</p><span>${esc(c.et)}</span>`:'<p>Çevirmek için karta dokun</p>'}</button></section><div class="row center wrap">${s.flip?btn('rate','Tekrar','wrong',0)+btn('rate','Zor','soft',1)+btn('rate','Hatırladım','primary',2):btn('flip',ic('repeat')+'Kartı çevir','primary')}${btn('skip','Geç','soft')}</div><p class="center">Boşluk ile çevir · 1, 2, 3 ile değerlendir</p></div>`
+ view.innerHTML=`<div class="narrow"><div class="between">${link('box','Kutuma dön','text')}<b>${s.q.length} kart kaldı</b></div><section class="flash ${s.flip?'flipped':''}"><div class="between"><span class="tag">${types[c.k]}${['B1','B2','C1'].includes(c.band)?' · '+c.band:''}</span>${icon('pron','sound',c.id,'Dinle')}</div><button data-a="flip"><h2>${esc(c.en)}</h2>${s.flip?`<h3>${esc(c.tr)}</h3><p>${esc(c.ex)}</p><span>${esc(c.et)}</span>`:'<p>Çevirmek için karta dokun</p>'}</button></section><div class="row center wrap">${s.flip?btn('rate','Tekrar','wrong',0)+btn('rate','Zor','soft',1)+btn('rate','Hatırladım','primary',2):btn('flip',ic('repeat')+'Kartı çevir','primary')}${btn('skip','Geç','soft')}</div><p class="center">Boşluk ile çevir · 1, 2, 3 ile değerlendir</p></div>`
 }
 function mark(r){let s=session,c=card(s.q.shift());if(r>=0){s.count++;rate(c,r);if(!r){s.q.splice(Math.min(3,s.q.length),0,c.id);s.retry++}else toast('Sonraki tekrar · '+dateFmt(c.due))}s.flip=false;cards()}
 
@@ -401,14 +421,15 @@ document.addEventListener('click',e=>{
  case 'close':dlg.close();stop();break;
  case 'remind':{
  if(courses.lang()!=='en'){const n=courses.dueList().length;modal('Hatırlatmalar','<p>'+n+' kartın tekrar zamanı geldi.</p>'+(n?btn('reviewNow','Tekrar et','primary'):link('home','Derslere dön','soft')));break}
- let list=db.cards.filter(due);modal('Hatırlatmalar','<p>'+list.length+' kartın tekrar zamanı geldi. Bugünkü turunda '+daily().length+' kart var.</p><div class="row wrap">'+tags(list)+'</div><div class="stack">'+btn('start','Çalışmaya başla','primary')+link('stats','Tekrar takvimi','soft')+'</div>');break}
+ let list=priority().filter(due);modal('Hatırlatmalar','<p>'+list.length+' kartın tekrar zamanı geldi.</p><div class="row wrap">'+tags(list)+'</div><div class="stack">'+(list.length?btn('reviewDue','Eski kartları tekrar et','primary'):btn('start','Yeni kartlarla çalış','primary'))+link('stats','Tekrar takvimi','soft')+'</div>');break}
  case 'add':edit();break;
  case 'edit':edit(c);break;
  case 'detail':detail(c);break;
  case 'remove':modal('Kartı sil','<p>'+esc(c.en)+' kartı ve tekrar geçmişi silinecek.</p>'+btn('delete','Sil','wrong',id));break;
  case 'delete':db.cards=db.cards.filter(x=>x!==c);save();dlg.close();if(page==='cards'){session.q=session.q.filter(x=>x!==i)}if(page==='game'||page==='role'||page==='translate')go(page);else render();break;
  case 'type':type=i;box();break;
- case 'start':begin(daily().length?daily():shuffle(db.cards).slice(0,db.goal));break;
+ case 'start':startDaily();break;
+ case 'reviewDue':begin(priority().filter(due));break;
  case 'study':begin(shuffle(filtered()));break;
  case 'single':begin([c]);break;
  case 'flip':session.flip=!session.flip;cards();break;

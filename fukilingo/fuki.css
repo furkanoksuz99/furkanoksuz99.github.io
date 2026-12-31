@@ -106,3 +106,8 @@ label.migrate{display:flex;align-items:start;gap:12px;border-radius:8px;border:1
  .railend{padding-top:12px}
  .userline{padding-top:11px;margin-top:8px}
 }
+.authTabs{display:flex;gap:8px;margin:12px 0 18px;flex-wrap:wrap}
+.authTabs .text{flex:1;background:#edf2ea;color:#174634;font-weight:700;border-radius:10px;padding:11px 15px}
+.signin:has([data-mode=login]) [data-screen=login],.signin:has([data-mode=signup]) [data-screen=signup]{background:#174634;color:white}
+.signin .syncInfo{font-size:14px;line-height:1.4}
+.heroactions{flex-wrap:wrap}
