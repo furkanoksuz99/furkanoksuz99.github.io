@@ -83,11 +83,18 @@ const account=(()=>{
  function logo(){return '<div class="logo"><img src="fuki.svg" alt="">Fukilingo</div>'}
  const nameField='<label>Kullanıcı adı<input name="user" type="text" required maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Kullanıcı adın"></label>';
  const pass=(label,field,newpass=false)=>`<label>${label}<div class="password"><input type="password" name="${field}" required maxlength="160" ${newpass?'minlength="10" autocomplete="new-password"':'autocomplete="current-password"'} placeholder="${newpass?'En az 10 karakter':'Parolan'}"><button class="icon" type="button" aria-label="Parolayı göster" data-eye>${ic('eye',19)}</button></div></label>`;
+ function landing(){
+  $('#gate').innerHTML=`<div class="login"><div class="loginart">${logo()}<h2>Her gün yeni<br>bir kelime.</h2></div><div class="signin"><h1>Fukilingo</h1><p>Kelimelerin, tekrar takvimin ve ilerlemen her cihazında seninle.</p>
+  <button type="button" id="cloudLogin" class="primary">Giriş yap veya kayıt ol</button>
+  <p class="syncInfo">Kendi ChatGPT hesabınla devam et. Açılan sayfada Fukilingo profiline giriş yap veya <b>Kayıt ol</b> sekmesini seç.</p>
+  <p class="foot">Daha önce burada çalıştıysan ilk girişini aynı tarayıcıdan yap. Eski profilin kullanıcı adını ve parolanı kullan.</p>
+  <div class="switch"><button type="button" class="text" data-screen="login">Sadece bu cihazdaki eski profili aç</button></div></div></div>`
+ }
  function screen(mode,users){
   const create=mode==='signup',restore=mode==='import',old=create&&legacy();
   const help=restore?'Başka bir tarayıcıdan aldığın şifreli profil dosyasını seç.':create?(hosted?'Tüm cihazların için bir çalışma profili oluştur.':'Bu tarayıcıda kendine ait bir çalışma alanı aç.'):hosted?'İlk girişte eski kaydını bu tarayıcıda arayıp hesabına ekleyeceğiz.':'Bu cihazda açtığın yerel profille devam et.';
   const choose=(id,t)=>'<button type="button" class="text" data-screen="'+id+'">'+t+'</button>';
-  $('#gate').innerHTML=`<div class="login"><div class="loginart">${logo()}<h2>Her gün yeni<br>bir kelime.</h2></div><div class="signin">${!hosted?'<button type="button" id="cloudLogin" class="primary">Cihazlar arası giriş</button><p class="syncInfo">Site sahibinin hesabı için. Eski profil ilk girişte otomatik alınır.</p>':''}<div class="authTabs">${choose('login','Giriş yap')}${users.length<4?choose('signup','Kayıt ol'):''}</div><h1>${restore?'Profilini taşı':create?'Kayıt ol':hosted?'Giriş yap':'Yerel giriş'}</h1><p>${help}</p>
+  $('#gate').innerHTML=`<div class="login"><div class="loginart">${logo()}<h2>Her gün yeni<br>bir kelime.</h2></div><div class="signin">${!hosted?'<button type="button" id="cloudLogin" class="primary">Cihazlar arası giriş</button><p class="syncInfo">Tüm cihazların için yukarıdaki düğmeyi kullan.</p>':''}<div class="authTabs">${choose('login','Giriş yap')}${hosted&&users.length<4?choose('signup','Kayıt ol'):''}</div><h1>${restore?'Profilini taşı':create?'Kayıt ol':hosted?'Giriş yap':'Yerel giriş'}</h1><p>${help}</p>
   <form id="enter" data-mode="${mode}">
   ${create?'<label>Adın<input name="given" required maxlength="25" autocomplete="given-name" placeholder="Sana nasıl hitap edelim?"></label>':''}
   ${restore?'<label>Şifreli profil dosyası<input type="file" accept=".json" name="file" required></label>':nameField}
@@ -173,12 +180,17 @@ const account=(()=>{
  }
  async function start(){
   try{
-   if(!globalThis.crypto?.subtle||(!hosted&&!globalThis.indexedDB))fail('Tarayıcı desteği bulunamadı.');
-   if(!hosted)await open();
+   if(!hosted&&(!globalThis.crypto?.subtle||!globalThis.indexedDB)){landing();return}
+   if(!globalThis.crypto?.subtle)fail('Tarayıcı desteği bulunamadı.');
+   if(!hosted){
+    if(location.hash!=='#local-profile'||!window.opener)landing();
+    try{await open()}catch{landing();return}
+   }
    if(!hosted&&location.hash==='#local-profile'&&window.opener){
     $('#gate').textContent='Eski profil kontrol ediliyor…';
     portal=window.opener;portal.postMessage({type:'fk8-ready'},host);return
    }
+   if(!hosted)return;
    usersHere=await read();
    screen('login',usersHere);
    if(usersHere.length===1)$('#enter input[name=user]').value=usersHere[0];
@@ -195,7 +207,7 @@ const account=(()=>{
   if(!hosted&&portal&&e.source===portal&&e.origin===host&&m?.type==='fk8-get'&&typeof m.name==='string'){
    const target=portal;
    await queue;
-   const row=await read(m.name).catch(()=>null);
+   const row=conn?await read(m.name).catch(()=>null):null;
    target.postMessage({type:'fk8-row',token:m.token,row},host)
   }
  });
@@ -203,8 +215,9 @@ const account=(()=>{
   let b=e.target.closest('button');if(!b)return;
   if(b.hasAttribute('data-eye')){const el=b.previousElementSibling;el.type=el.type==='text'?'password':'text';b.setAttribute('aria-label',el.type==='text'?'Parolayı gizle':'Parolayı göster');return}
   if(b.id==='cloudLogin'||b.id==='moveCloud'){
-   portal=window.open(cloudURL,'_blank');
-   if(!portal)location.assign(cloudURL);
+   const destination=cloudURL+location.hash;
+   portal=window.open(destination,'_blank');
+   if(!portal)location.assign(destination);
    return
   }
   if(!active&&b.dataset.screen){try{usersHere=await read();screen(b.dataset.screen,usersHere)}catch(err){notice(err.message)}return}
