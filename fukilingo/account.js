@@ -86,7 +86,7 @@ const account=(()=>{
  function landing(){
   $('#gate').innerHTML=`<div class="login"><div class="loginart">${logo()}<h2>Her gün yeni<br>bir kelime.</h2></div><div class="signin"><h1>Fukilingo</h1><p>Kelimelerin, tekrar takvimin ve ilerlemen her cihazında seninle.</p>
   <button type="button" id="cloudLogin" class="primary">Giriş yap veya kayıt ol</button>
-  <p class="syncInfo">Kendi ChatGPT hesabınla devam et. Açılan sayfada Fukilingo profiline giriş yap veya <b>Kayıt ol</b> sekmesini seç.</p>
+  <p class="syncInfo">Fukilingo kullanıcı adın ve parolanla giriş yap. İlk kez geliyorsan <b>Kayıt ol</b> sekmesini seç.</p>
   <p class="foot">Daha önce burada çalıştıysan ilk girişini aynı tarayıcıdan yap. Eski profilin kullanıcı adını ve parolanı kullan.</p>
   <div class="switch"><button type="button" class="text" data-screen="login">Sadece bu cihazdaki eski profili aç</button></div></div></div>`
  }
